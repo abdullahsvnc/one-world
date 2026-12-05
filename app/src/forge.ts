@@ -182,7 +182,7 @@ const lastText = new Map<string, string>();
 function setText(id: string, v: string) { if (lastText.get(id) !== v) { lastText.set(id, v); $(id).textContent = v; } }
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const nameOf = (k: Kind) => ITEM_NAMES[ITEM_ID[k]].toLowerCase();
-const costText = (k: Kind) => `${RECIPE[k].iron} ⛓ iron + ${RECIPE[k].wood} 🪵 wood`;
+const costText = (k: Kind) => `${RECIPE[k].iron} iron + ${RECIPE[k].wood} wood`;
 const lossText = (k: Kind) => `${RECIPE[k].iron} iron and ${RECIPE[k].wood} wood`;
 
 type Tab = "forge" | "market" | "sell";
@@ -224,12 +224,12 @@ function recipeCard(k: Kind, ids: { card: string; cost: string; have: string; bt
     have.append("You have ", mk(`${inv.iron} iron`, !okI), " and ", mk(`${inv.wood} wood`, !okW), ".");
     if (!p.ready) {
       const miss = [p.missIron > 0 ? `${p.missIron} iron` : "", p.missWood > 0 ? `${p.missWood} wood` : ""].filter(Boolean).join(" and ");
-      const extra = !p.supply ? " Not enough for sale: ask a miner." : !p.affordable ? ` Buying costs ${p.cost} 🪙, you are ${p.cost - spendable()} 🪙 short.` : ` Buy it for ${p.cost} 🪙 (${plural(p.buys.length, "transaction")}).`;
+      const extra = !p.supply ? " Not enough for sale: ask a miner." : !p.affordable ? ` Buying costs ${p.cost} gold, you are ${p.cost - spendable()} gold short.` : ` Buy it for ${p.cost} gold (${plural(p.buys.length, "transaction")}).`;
       have.append(document.createElement("br"), `Missing ${miss}.${extra}`);
     }
   }
   const btn = $(ids.btn) as HTMLButtonElement;
-  setText(ids.btn, busy ? "Working…" : p.ready ? `Smith a ${nameOf(k)}` : `Buy materials · ${p.cost} 🪙`);
+  setText(ids.btn, busy ? "Working…" : p.ready ? `Smith a ${nameOf(k)}` : `Buy materials · ${p.cost} gold`);
   btn.disabled = busy || phase !== "pick" || (!p.ready && (!p.supply || !p.affordable));
   $(ids.card).classList.toggle("ready", p.ready);
 }
@@ -237,7 +237,7 @@ function recipeCard(k: Kind, ids: { card: string; cost: string; have: string; bt
 function renderForge() {
   recipeCard("sword", { card: "rcSword", cost: "rcSwordCost", have: "rcSwordHave", btn: "pickSword" });
   recipeCard("pickaxe", { card: "rcPick", cost: "rcPickCost", have: "rcPickHave", btn: "pickPick" });
-  setText("wMine", `You hold ${inv.iron} ⛓ iron, ${inv.wood} 🪵 wood and ${inv.gold + starterGrant()} 🪙 gold. A sword needs ${costText("sword")}.`);
+  setText("wMine", `You hold ${inv.iron} iron, ${inv.wood} wood and ${inv.gold + starterGrant()} gold. A sword needs ${costText("sword")}.`);
   renderMarket();
   renderSell();
   renderStrike();
@@ -284,7 +284,7 @@ function fillOffers(body: HTMLElement, offers: Offer[]) {
   }
   for (const o of shown) {
     const tr = document.createElement("tr");
-    [short(o.seller), `${o.amount} left`, `${o.price} 🪙`].forEach((t, i) => { const td = document.createElement("td"); td.textContent = t; if (i === 0) td.className = "dim"; tr.appendChild(td); });
+    [short(o.seller), `${o.amount} left`, `${o.price} gold`].forEach((t, i) => { const td = document.createElement("td"); td.textContent = t; if (i === 0) td.className = "dim"; tr.appendChild(td); });
     const td = document.createElement("td");
     for (const want of [1, 5]) {
       const n = Math.min(want, o.amount, Math.floor(spendable() / o.price));
@@ -311,17 +311,24 @@ function renderSell() {
   let line = "";
   if (iron && wood) {
     const c = r.iron * iron.price + r.wood * wood.price;
-    line = `Making one costs about ${c} 🪙 at today's cheapest offers. At ${price} 🪙 you ${price >= c ? `earn ${price - c}` : `lose ${c - price}`} each.`;
+    line = `Making one costs about ${c} gold at today's cheapest offers. At ${price} gold you ${price >= c ? `earn ${price - c}` : `lose ${c - price}`} each.`;
   }
-  if (sel === Item.SWORD) line += ` A fighter earns ${RULES.BOSS_REWARD_PER_SWORD} 🪙 from the boss per sword burned, so a price near that still pays them.`;
+  if (sel === Item.SWORD) line += ` A fighter earns ${RULES.BOSS_REWARD_PER_SWORD} gold from the boss per sword burned, so a price near that still pays them.`;
   setText("profit", line.trim());
   const other = swordOffers.filter((o) => o.seller.toLowerCase() !== world.player?.toLowerCase());
-  setText("swordMarket", other.length ? `Other swords for sale right now: ${other.reduce((s, o) => s + o.amount, 0)}, cheapest ${other[0].price} 🪙.` : "No other swords for sale right now.");
+  setText("swordMarket", other.length ? `Other swords for sale right now: ${other.reduce((s, o) => s + o.amount, 0)}, cheapest ${other[0].price} gold.` : "No other swords for sale right now.");
 }
 
 function hudCounts() {
-  setText("hIron", String(inv.iron)); setText("hWood", String(inv.wood)); setText("hSword", String(inv.sword));
-  setText("hPick", String(inv.pickaxe)); setText("hGold", String(inv.gold));
+  const set = (id: string, v: number) => {
+    const el = $(id), slot = el.parentElement!;
+    if (lastText.get(id) !== String(v)) {
+      if (lastText.has(id)) { slot.classList.remove("bump"); void slot.offsetWidth; slot.classList.add("bump"); }
+      setText(id, String(v));
+    }
+    slot.classList.toggle("zero", v === 0);
+  };
+  set("hGold", inv.gold); set("hIron", inv.iron); set("hWood", inv.wood); set("hSword", inv.sword); set("hPick", inv.pickaxe);
 }
 
 /* ───────────────────────── polling ───────────────────────── */
@@ -481,7 +488,7 @@ async function sell() {
   busy = true; renderForge();
   try {
     const rc = await tx("List", () => world.createOffer(item, amt, price));
-    if (rc) { sfx.coin(); toast(`Listed ${amt} ${ITEM_NAMES[item].toLowerCase()} at ${price} 🪙`); scene.floatAt("swords", `${amt} for sale`, "#9fd0ff", 0.45); }
+    if (rc) { sfx.coin(); toast(`Listed ${amt} ${ITEM_NAMES[item].toLowerCase()} at ${price} gold`); scene.floatAt("swords", `${amt} for sale`, "#9fd0ff", 0.45); }
   } finally { busy = false; await refreshInv(); refreshOffers(); }
 }
 
