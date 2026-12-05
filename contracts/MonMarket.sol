@@ -5,7 +5,7 @@ import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {IERC1155Receiver} from "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import {ERC165, IERC165} from "@openzeppelin/contracts/utils/introspection/ERC165.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {Items} from "./IWorldCore.sol";
+import {Items, IWorldCore} from "./IWorldCore.sol";
 
 /// @title MonMarket - sell world items for MON. No owner, no admin, no pause, fixed fee.
 /// @notice Sellers PUSH items here (no approval):
@@ -19,12 +19,23 @@ contract MonMarket is ERC165, IERC1155Receiver, ReentrancyGuard {
         uint128 pricePerUnit; // wei of MON
     }
 
+    /// @notice 2.5% of every sale goes to the developer of the game that brought the buyer. Fixed forever.
+    uint256 public constant FEE_BPS = 250;
+    uint256 public constant BPS = 10_000;
+    /// @notice Pass as gameId when no game brought the sale: no fee is taken.
+    uint256 public constant NO_GAME = type(uint256).max;
+
     IERC1155 public immutable world;
     mapping(uint256 => Listing) public listings;
     uint256 public nextListingId;
+    /// @notice MON waiting to be withdrawn: developer fees, and seller payments that could not be pushed.
+    mapping(address => uint256) public owed;
 
     event Listed(uint256 indexed id, address indexed seller, uint256 item, uint256 amount, uint256 pricePerUnit);
     event Cancelled(uint256 indexed id, uint256 refunded);
+    event Bought(uint256 indexed id, address indexed buyer, uint256 amount, uint256 cost, uint256 indexed gameId, uint256 fee);
+    event Credited(address indexed who, uint256 amount);
+    event Withdrawn(address indexed who, uint256 amount);
 
     error NotWorld();
     error BadIntent();
@@ -66,6 +77,51 @@ contract MonMarket is ERC165, IERC1155Receiver, ReentrancyGuard {
         returns (bytes4)
     {
         revert BatchNotSupported();
+    }
+
+    // ---------------------------------------------------------------- buy + withdraw
+
+    /// @notice Buy `amount` from a listing. Send exactly amount * pricePerUnit MON.
+    /// @param gameId The registered game whose UI brought this sale. Its developer earns the fee.
+    function buy(uint256 listingId, uint256 amount, uint256 gameId) external payable nonReentrant {
+        Listing storage l = listings[listingId];
+        if (l.remaining == 0) revert ListingEmpty();
+        if (amount == 0 || amount > l.remaining) revert BadAmount();
+        uint256 cost = amount * l.pricePerUnit;
+        if (msg.value != cost) revert WrongPayment();
+
+        l.remaining -= uint128(amount); // effects before any transfer
+        address seller = l.seller;
+
+        uint256 fee;
+        IWorldCore core = IWorldCore(address(world));
+        if (gameId < core.gameCount()) {
+            fee = (cost * FEE_BPS) / BPS;
+            if (fee > 0) {
+                address dev = core.getGame(gameId).developer;
+                owed[dev] += fee;
+                emit Credited(dev, fee);
+            }
+        }
+
+        world.safeTransferFrom(address(this), msg.sender, l.item, amount, "");
+
+        uint256 toSeller = cost - fee;
+        (bool ok, ) = seller.call{value: toSeller}("");
+        if (!ok) {
+            owed[seller] += toSeller; // a seller can never block a sale
+            emit Credited(seller, toSeller);
+        }
+        emit Bought(listingId, msg.sender, amount, cost, gameId, fee);
+    }
+
+    function withdraw() external nonReentrant {
+        uint256 amount = owed[msg.sender];
+        if (amount == 0) revert NothingOwed();
+        owed[msg.sender] = 0;
+        (bool ok, ) = msg.sender.call{value: amount}("");
+        require(ok, "MON transfer failed");
+        emit Withdrawn(msg.sender, amount);
     }
 
     // ---------------------------------------------------------------- cancel
