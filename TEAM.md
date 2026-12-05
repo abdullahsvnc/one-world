@@ -22,8 +22,8 @@ npm run lumberjack -- --local    # isteğe bağlı: 4. uygulama (ABI-only bot)
 
 | Kişi | İş | Dokunduğu dosyalar | Branch |
 |---|---|---|---|
-| Çekirdek (Abdullah + Claude) | Kontrat, SDK, deploy, testnet | `contracts/`, `sdk/`, `scripts/`, `test/`, `tools/` | `main` |
-| Arkadaş 1 | Battle mini oyunu (tower defense benzeri) | yeni `app/td.html`, `app/src/td.ts` | `feat/battle-game` |
+| Çekirdek (Abdullah + Claude) | Kontrat, SDK, deploy, testnet + Mine It (madencilik) | `contracts/`, `sdk/`, `scripts/`, `test/`, `tools/`, `app/mine.html`, `app/src/mine*.ts` | `main`, `feat/mine-game` |
+| Arkadaş 1 | Forge Defense (bitti) + Forge It (demircilik) | `app/td.html`, `app/src/td*.ts`, `app/forge.html`, `app/src/forge*.ts` | `feat/forge-game` |
 | Arkadaş 2 | Pitch, demo senaryosu, dashboard görselleri, hileli Mine It kopyası | `app/style.css`, `app/dashboard.*`, yeni `app/mine-cheat.*`, `docs/` | `feat/pitch-dashboard` |
 
 - Herkes kendi branch'inde çalışır ve `main`'e PR açar.
