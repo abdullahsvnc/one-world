@@ -1,6 +1,6 @@
 # One World — Ekip kılavuzu (hackathon, 3 kişi)
 
-Bu dosya ekip ve ekibin AI ajanları içindir. Önce bunu, sonra `README.md` ve `PROGRESS.md` dosyalarını okuyun.
+Bu dosya ekip ve ekibin AI ajanları içindir. Önce bunu, sonra `README.md`, `INTEGRATION.md` ve `PROGRESS.md` dosyalarını okuyun.
 `PROGRESS.md` güncel durumun tek kaynağıdır.
 
 ## 1. Kurulum (5 dk)
