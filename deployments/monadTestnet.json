@@ -1,8 +1,8 @@
 {
   "network": "monadTestnet",
   "chainId": 10143,
-  "address": "0x291485b3920a935487622d49c8d008b078b504e4",
-  "bountyBoard": "0xa70e23d208a37c9df06b5899439240971881e4a4",
-  "deployBlock": 85508743,
-  "tx": "0x1b8832febfddc70a9e9ea957d338bfe9bd96685b88e9a6c704f9fe3881e146e2"
+  "address": "0xc346309473df30f6acdbbe8e8bd8294eab71f262",
+  "bountyBoard": "0xf48b21730cd0cfd097f8b34acd499a2e5b66372d",
+  "deployBlock": 85532774,
+  "tx": "0x0f183c26d3b681088ab468300a99ed577628dfee74dd2ac760484c33c8b0c721"
 }
