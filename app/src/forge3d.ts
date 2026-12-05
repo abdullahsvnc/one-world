@@ -148,11 +148,11 @@ function textTexture(text: string, color: string) {
   const key = text + "|" + color;
   let t = texCache.get(key);
   if (!t) {
-    const cv = document.createElement("canvas"); cv.width = 320; cv.height = 96;
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96;
     const c = cv.getContext("2d")!;
     c.font = "900 58px 'Trebuchet MS', system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    c.lineJoin = "round"; c.lineWidth = 13; c.strokeStyle = "#2f2312"; c.strokeText(text, 160, 50);
-    c.fillStyle = color; c.fillText(text, 160, 50);
+    c.lineJoin = "round"; c.lineWidth = 13; c.strokeStyle = "#2f2312"; c.strokeText(text, 256, 50);
+    c.fillStyle = color; c.fillText(text, 256, 50);
     t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     texCache.set(key, t);
   }
@@ -254,7 +254,7 @@ export function createForgeScene(canvas: HTMLCanvasElement) {
   pickWork.add(at(shape(BOX, 1.0, 0.1, 0.2, heatMat, 0.03), 0, 0.05, 0));
   for (const s of [-1, 1]) { const c = shape(CONE, 0.11, 0.34, 0.11, heatMat, 0.025); c.rotation.z = s * -Math.PI / 2; pickWork.add(at(c, s * 0.66, 0.05, 0)); }
   work.add(swordWork, pickWork);
-  work.position.set(0, TOP, 0); scene.add(work);
+  work.position.set(0, TOP, 0); work.visible = false; scene.add(work);
 
   // hammer: pivot at the shoulder, handle hangs along -y; swings in the x-y plane (seen in profile)
   const hammer = new THREE.Group();
@@ -359,6 +359,9 @@ export function createForgeScene(canvas: HTMLCanvasElement) {
   let heat = 0.2;
   let shakeV = 0, flashV = 0, squash = 0;
   const hm = { t: -1, power: 1, contacted: false, cb: undefined as undefined | ((p: number) => void) };
+  // the workpiece flies in from the side panel and lands on the anvil
+  const pl = { t: -1, cb: undefined as undefined | (() => void) };
+  const PLACE_T = 0.85;
 
   const clock = { last: performance.now(), t: 0 };
   const tmp = new THREE.Vector3();
@@ -430,7 +433,20 @@ export function createForgeScene(canvas: HTMLCanvasElement) {
     } else if (hm.t === -1) { /* idle */ }
     hammer.rotation.z = -phi;
     squash = Math.max(0, squash - dt * 5);
-    work.scale.set(1 + squash * 0.1, 1 - squash * 0.35, 1);
+    let ps = 1;
+    if (pl.t >= 0) {
+      pl.t += dt;
+      const k = clamp(pl.t / PLACE_T, 0, 1), e = easeOut(k);
+      work.position.set(lerp(7.2, 0, e), lerp(5.2, TOP, e) + Math.sin(k * Math.PI) * 1.8, lerp(1.8, 0, e));
+      work.rotation.z = (1 - e) * TAU * 1.25;
+      ps = 0.55 + 0.45 * e;
+      if (k >= 1) {
+        pl.t = -1; work.position.set(0, TOP, 0); work.rotation.z = 0;
+        sparkBurst(0, TOP + 0.1, 0.1, 22, 0.8); shakeV = Math.max(shakeV, 0.5); squash = 0.5;
+        const cb = pl.cb; pl.cb = undefined; cb?.();
+      }
+    }
+    work.scale.set((1 + squash * 0.1) * ps, (1 - squash * 0.35) * ps, ps);
     anvil.position.y = -squash * 0.02;
 
     // racks follow the real inventory
@@ -471,7 +487,7 @@ export function createForgeScene(canvas: HTMLCanvasElement) {
       const mat = s.material as THREE.SpriteMaterial;
       mat.map = textTexture(f.text, f.color); mat.opacity = Math.min(1, a * 1.8); mat.needsUpdate = true;
       const sc = f.size * (1 + Math.max(0, 0.3 - k) * 1.6);
-      s.scale.set(sc * 3.3, sc, 1);
+      s.scale.set(sc * 5.33, sc, 1);
       s.position.set(f.x, f.y + (1 - Math.pow(1 - k, 3)) * 1.1, f.z);
     });
     void tmp;
@@ -494,7 +510,25 @@ export function createForgeScene(canvas: HTMLCanvasElement) {
   return {
     render,
     setInv(v: Inv) { inv = v; },
-    setItem(item: "sword" | "pickaxe") { swordWork.visible = item === "sword"; pickWork.visible = item === "pickaxe"; },
+    /** Show the workpiece on the anvil at once, or clear the anvil with `null`. */
+    setItem(item: "sword" | "pickaxe" | null) {
+      swordWork.visible = item === "sword"; pickWork.visible = item === "pickaxe"; work.visible = item !== null;
+      pl.t = -1; work.position.set(0, TOP, 0); work.rotation.z = 0;
+    },
+    /** The chosen item flies in from the panel on the right and lands on the anvil; `cb` fires on the landing. */
+    place(item: "sword" | "pickaxe", cb?: () => void) {
+      swordWork.visible = item === "sword"; pickWork.visible = item === "pickaxe"; work.visible = true;
+      heat = 0.2; pl.t = 0; pl.cb = cb;
+      work.position.set(7.2, 5.2, 1.8);
+    },
+    /** The attempt failed: the piece shatters in smoke and sparks and the anvil is bare again. */
+    crumble() {
+      sparkBurst(0, TOP + 0.2, 0.1, 60, 1.5);
+      steam(0, TOP + 0.2, 0.1, 20);
+      shakeV = Math.max(shakeV, 1.1); heat = 0.18; work.visible = false; pl.t = -1;
+    },
+    /** Lift the workpiece's glow with the player's score (0..1). */
+    warm(v: number) { heat = Math.max(heat, clamp(v, 0, 1)); },
     /** One hammer blow. `power` ~0.5 (miss) to 1.6 (perfect). `cb` fires at the moment of contact (for the clang). */
     strike(power: number, cb?: (p: number) => void) {
       if (hm.t >= 0 && hm.t < 0.12) return; // still falling

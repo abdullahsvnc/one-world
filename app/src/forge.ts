@@ -1,12 +1,17 @@
 // Forge It: a small smithing game over the world's crafting and market.
 //
-// Chain calls (the only ones), all of them batched because Monad bills per transaction:
+// One piece at a time: choose it in the side panel, it flies onto the anvil, you get STRIKES hammer blows.
+// Centre of the bar = 100, the yellow zone around it = 50. Reach NEED points and the piece is forged on chain;
+// fall short and the iron and wood are really burned (sent to a dead address) so the loss is real.
+//
+// Chain calls (the only ones):
 //   read.openOffers(IRON | WOOD | SWORD)   cheapest first
 //   buy(offerId, n)                        ONE tx per offer, never one per click
-//   craft(item, times)                     ONE tx forges all N items
+//   craft(item, 1)                         only AFTER a passed attempt
+//   transfer(DEAD, IRON | WOOD, n)         only AFTER a failed attempt (the wasted resources)
 //   createOffer(item, amount, price)       list the result
 //   read.inventory()
-// The anvil, sparks and timing bar are cosmetic: they change the style score and nothing else.
+// The contract cannot see the minigame: it only ever sees "craft" or "transfer". Nothing is spent before the last strike.
 import { decodeEventLog, type TransactionReceipt } from "viem";
 import { ensureGas, mountHud, playerWorld, short, toast } from "./common";
 import { Item, ITEM_NAMES, RULES, revertReason, worldAbi, type Inventory } from "../../sdk/world";
@@ -83,6 +88,14 @@ const RECIPE: Record<Kind, { iron: number; wood: number }> = {
 };
 type Offer = { id: number; seller: string; item: number; amount: number; price: number };
 
+// the minigame
+const STRIKES = 7;        // hammer blows per attempt
+const NEED = 350;         // points to pass (of 700)
+const CORE = 0.06;        // half width of the centre zone, as a fraction of the bar
+const YELLOW = 0.17;      // half width of the yellow zone
+const PTS_CORE = 100, PTS_YELLOW = 50;
+const DEAD = "0x000000000000000000000000000000000000dEaD" as const; // wasted resources are sent here
+
 let inv: Inventory = { gold: 0, iron: 0, wood: 0, sword: 0, pickaxe: 0 };
 // A wallet that has never sent a transaction is not "joined" yet: its first tx (any buy) grants the starter gold
 // BEFORE the payment moves, so a brand new player can already afford a purchase. Count that gold in the plan.
@@ -91,9 +104,16 @@ const starterGrant = () => (joined ? 0 : Math.min(RULES.STARTER_GOLD, starterLef
 const spendable = () => inv.gold + starterGrant();
 let ironOffers: Offer[] = [], woodOffers: Offer[] = [], swordOffers: Offer[] = [];
 let kind: Kind = "sword";
-let qty = 1;
-let busy = false;
-let working = false; // the forge tx is in flight: the smith keeps hammering for show
+let busy = false;     // a chain action is in flight
+let working = false;  // the forge tx is in flight: the smith keeps hammering for show
+
+type Phase = "pick" | "strike" | "chain" | "result";
+let phase: Phase = "pick";
+let armed = false;                 // the piece has landed on the anvil
+let results: ("c" | "y" | "m")[] = [];
+let score = 0;
+let lockUntil = 0;                 // short pause after each blow
+let ending = false;                // the last blow is resolving
 
 const FRIENDLY: Record<string, string> = {
   InsufficientBalance: "Not enough materials or gold.",
@@ -140,68 +160,124 @@ function take(list: Offer[], need: number): { buys: Buy[]; left: number; cost: n
   }
   return { buys, left, cost };
 }
-function makePlan() {
-  const r = RECIPE[kind];
-  const needIron = r.iron * qty, needWood = r.wood * qty;
-  const missIron = Math.max(0, needIron - inv.iron), missWood = Math.max(0, needWood - inv.wood);
+/** What it takes to smith ONE piece of `k`. */
+function makePlan(k: Kind) {
+  const r = RECIPE[k];
+  const missIron = Math.max(0, r.iron - inv.iron), missWood = Math.max(0, r.wood - inv.wood);
   const iron = take(ironOffers, missIron), wood = take(woodOffers, missWood);
   const cost = iron.cost + wood.cost;
   return {
-    needIron, needWood, missIron, missWood,
+    missIron, missWood,
     buys: [...iron.buys, ...wood.buys],
-    cost, shortIron: iron.left, shortWood: wood.left,
+    cost,
     ready: missIron === 0 && missWood === 0,
     supply: iron.left === 0 && wood.left === 0,
     affordable: cost <= spendable(),
   };
 }
-const maxCraftable = () => { const r = RECIPE[kind]; return Math.floor(Math.min(inv.iron / r.iron, inv.wood / r.wood)); };
 
 /* ───────────────────────── UI ───────────────────────── */
 
 const lastText = new Map<string, string>();
 function setText(id: string, v: string) { if (lastText.get(id) !== v) { lastText.set(id, v); $(id).textContent = v; } }
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const name = () => ITEM_NAMES[ITEM_ID[kind]].toLowerCase();
+const nameOf = (k: Kind) => ITEM_NAMES[ITEM_ID[k]].toLowerCase();
+const costText = (k: Kind) => `${RECIPE[k].iron} ⛓ iron + ${RECIPE[k].wood} 🪵 wood`;
+const lossText = (k: Kind) => `${RECIPE[k].iron} iron and ${RECIPE[k].wood} wood`;
+
+type Tab = "forge" | "market" | "sell";
+let tab: Tab = "forge";
+function showTab(t: Tab) {
+  tab = t;
+  ($("vForge") as HTMLElement).hidden = t !== "forge";
+  ($("vMarket") as HTMLElement).hidden = t !== "market";
+  ($("vSell") as HTMLElement).hidden = t !== "sell";
+  $("tabForge").classList.toggle("sel", t === "forge");
+  $("tabMarket").classList.toggle("sel", t === "market");
+  $("tabSell").classList.toggle("sel", t === "sell");
+}
+
+function showPhase(p: Phase) {
+  phase = p;
+  ($("sPick") as HTMLElement).hidden = p !== "pick";
+  ($("sStrike") as HTMLElement).hidden = p !== "strike" && p !== "chain";
+  ($("sResult") as HTMLElement).hidden = p !== "result";
+  $("wrap").classList.toggle("striking", p === "strike");
+  renderStrike(); renderHint();
+}
+function renderHint() {
+  setText("hint", phase === "pick" ? "Choose what to smith on the right." :
+    phase === "strike" ? (armed ? "Strike when the marker is in the middle. Space, the anvil or the button." : "It is landing on the anvil…") :
+    phase === "chain" ? "Waiting for the chain…" : "Choose what to smith next.");
+}
+
+function recipeCard(k: Kind, ids: { card: string; cost: string; have: string; btn: string }) {
+  const p = makePlan(k), r = RECIPE[k];
+  setText(ids.cost, costText(k));
+  const okI = inv.iron >= r.iron, okW = inv.wood >= r.wood;
+  const have = $(ids.have);
+  const sig = `${inv.iron}/${inv.wood}/${p.ready}/${p.supply}/${p.affordable}/${p.cost}/${p.missIron}/${p.missWood}/${p.buys.length}`;
+  if (have.dataset.sig !== sig) {
+    have.dataset.sig = sig;
+    have.textContent = "";
+    const mk = (txt: string, bad: boolean) => { const b = document.createElement("b"); b.textContent = txt; if (bad) b.className = "bad"; return b; };
+    have.append("You have ", mk(`${inv.iron} iron`, !okI), " and ", mk(`${inv.wood} wood`, !okW), ".");
+    if (!p.ready) {
+      const miss = [p.missIron > 0 ? `${p.missIron} iron` : "", p.missWood > 0 ? `${p.missWood} wood` : ""].filter(Boolean).join(" and ");
+      const extra = !p.supply ? " Not enough for sale: ask a miner." : !p.affordable ? ` Buying costs ${p.cost} 🪙, you are ${p.cost - spendable()} 🪙 short.` : ` Buy it for ${p.cost} 🪙 (${plural(p.buys.length, "transaction")}).`;
+      have.append(document.createElement("br"), `Missing ${miss}.${extra}`);
+    }
+  }
+  const btn = $(ids.btn) as HTMLButtonElement;
+  setText(ids.btn, busy ? "Working…" : p.ready ? `Smith a ${nameOf(k)}` : `Buy materials · ${p.cost} 🪙`);
+  btn.disabled = busy || phase !== "pick" || (!p.ready && (!p.supply || !p.affordable));
+  $(ids.card).classList.toggle("ready", p.ready);
+}
 
 function renderForge() {
-  const p = makePlan();
-  setText("cnt", String(qty));
-  setText("recipe", `${plural(qty, name())} = ${p.needIron} iron + ${p.needWood} wood. You have ${inv.iron} iron and ${inv.wood} wood.`);
-  const plan = $("plan");
-  let msg: string, cls = "need";
-  if (p.ready) { msg = `You have everything. One transaction forges ${plural(qty, name())}.`; cls += " ok"; }
-  else if (!p.supply) {
-    const parts = [p.shortIron > 0 ? `${p.shortIron} iron` : "", p.shortWood > 0 ? `${p.shortWood} wood` : ""].filter(Boolean).join(" and ");
-    msg = `Not enough for sale: still ${parts} short. Ask a miner, or forge fewer.`; cls += " bad";
-  } else if (!p.affordable) { msg = `Buying the missing materials costs ${p.cost} 🪙. You are ${p.cost - spendable()} 🪙 short.`; cls += " bad"; }
-  else {
-    const txs = p.buys.length + 1;
-    msg = `Buy ${p.missIron} iron + ${p.missWood} wood for ${p.cost} 🪙, then forge: ${plural(txs, "transaction")} in total.${starterGrant() ? ` Your first transaction also grants ${starterGrant()} starter 🪙.` : ""}`; cls += " ok";
-  }
-  if (lastText.get("plan") !== msg || plan.className !== cls) { plan.className = cls; setText("plan", msg); }
-  ($("forgeBtn") as HTMLButtonElement).disabled = busy || !p.ready;
-  ($("buyBtn") as HTMLButtonElement).disabled = busy || p.ready || !p.supply || !p.affordable;
-  setText("forgeBtn", busy ? "Working…" : `Forge ${plural(qty, name())}`);
-  setText("buyBtn", `Buy materials for ${plural(qty, name())}`);
-  ($("buyBtn") as HTMLElement).style.display = p.ready ? "none" : "";
-  ($("tabSword") as HTMLElement).classList.toggle("sel", kind === "sword");
-  ($("tabPick") as HTMLElement).classList.toggle("sel", kind === "pickaxe");
-  renderMaterials(p);
+  recipeCard("sword", { card: "rcSword", cost: "rcSwordCost", have: "rcSwordHave", btn: "pickSword" });
+  recipeCard("pickaxe", { card: "rcPick", cost: "rcPickCost", have: "rcPickHave", btn: "pickPick" });
+  setText("wMine", `You hold ${inv.iron} ⛓ iron, ${inv.wood} 🪵 wood and ${inv.gold + starterGrant()} 🪙 gold. A sword needs ${costText("sword")}.`);
+  renderMarket();
   renderSell();
+  renderStrike();
+}
+
+let pipsBuilt = false;
+function renderStrike() {
+  const pips = $("pips");
+  if (!pipsBuilt) { for (let i = 0; i < STRIKES; i++) { const d = document.createElement("div"); d.className = "pip"; pips.appendChild(d); } pipsBuilt = true; }
+  Array.from(pips.children).forEach((el, i) => {
+    const r = results[i];
+    el.className = "pip" + (r ? " " + r : "") + (i === results.length && phase === "strike" ? " on" : "");
+    el.textContent = r === "c" ? "★" : r === "y" ? "●" : r === "m" ? "✕" : String(i + 1);
+  });
+  const left = STRIKES - results.length;
+  setText("stName", `Smithing a ${nameOf(kind)}`);
+  setText("stScore", `Score ${score}. You need ${NEED} to pass${left > 0 ? `; at best ${score + left * PTS_CORE} with ${plural(left, "blow")} left` : ""}.`);
+  setText("stStakes", `If it fails, ${lossText(kind)} are lost for good.`);
+  const fill = $("meterFill") as HTMLElement;
+  fill.style.width = `${Math.min(100, (score / (STRIKES * PTS_CORE)) * 100)}%`;
+  fill.classList.toggle("pass", score >= NEED);
+  ($("meterMark") as HTMLElement).style.left = `${(NEED / (STRIKES * PTS_CORE)) * 100}%`;
+  setText("tLeft", `STRIKE ${Math.min(STRIKES, results.length + 1)} OF ${STRIKES}`);
+  setText("tRight", `${score} / ${NEED}`);
+  ($("strikeBtn") as HTMLButtonElement).disabled = phase !== "strike" || !armed || ending;
+  ($("putBack") as HTMLButtonElement).disabled = phase !== "strike" || results.length > 0 || ending;
+  setText("strikeBtn", phase === "chain" ? "Working…" : "🔨 Strike");
 }
 
 let matSig = "";
-function renderMaterials(p: ReturnType<typeof makePlan>) {
-  const sig = JSON.stringify([ironOffers.slice(0, 4), woodOffers.slice(0, 4), p.missIron, p.missWood, spendable(), busy]);
+function renderMarket() {
+  const sig = JSON.stringify([ironOffers.slice(0, 5), woodOffers.slice(0, 5), spendable(), busy]);
   if (sig === matSig) return; // re-render only on change, so buttons stay clickable
   matSig = sig;
-  fillOffers($("ironOffers"), ironOffers, p.missIron);
-  fillOffers($("woodOffers"), woodOffers, p.missWood);
+  fillOffers($("ironOffers"), ironOffers);
+  fillOffers($("woodOffers"), woodOffers);
 }
-function fillOffers(body: HTMLElement, offers: Offer[], missing: number) {
+function fillOffers(body: HTMLElement, offers: Offer[]) {
   body.textContent = "";
-  const shown = offers.slice(0, 4);
+  const shown = offers.slice(0, 5);
   if (!shown.length) {
     const tr = document.createElement("tr"), td = document.createElement("td");
     td.className = "dim"; td.textContent = "Nothing for sale yet. Ask a miner."; tr.appendChild(td); body.appendChild(tr); return;
@@ -209,12 +285,16 @@ function fillOffers(body: HTMLElement, offers: Offer[], missing: number) {
   for (const o of shown) {
     const tr = document.createElement("tr");
     [short(o.seller), `${o.amount} left`, `${o.price} 🪙`].forEach((t, i) => { const td = document.createElement("td"); td.textContent = t; if (i === 0) td.className = "dim"; tr.appendChild(td); });
-    const td = document.createElement("td"), b = document.createElement("button");
-    const n = Math.min(o.amount, missing, Math.floor(spendable() / o.price)); // what the plan is missing, as ONE buy
-    b.textContent = missing <= 0 ? "Enough" : n <= 0 ? "No gold" : `Buy ${n}`;
-    b.disabled = busy || n <= 0;
-    b.onclick = () => buyOne(o, n);
-    td.appendChild(b); tr.appendChild(td); body.appendChild(tr);
+    const td = document.createElement("td");
+    for (const want of [1, 5]) {
+      const n = Math.min(want, o.amount, Math.floor(spendable() / o.price));
+      if (want === 5 && (o.amount < 5 || n < 5)) continue;
+      const b = document.createElement("button");
+      b.textContent = `Buy ${want}`; b.disabled = busy || n <= 0 || n < want;
+      b.onclick = () => buyOne(o, want);
+      td.appendChild(b);
+    }
+    tr.appendChild(td); body.appendChild(tr);
   }
 }
 
@@ -299,40 +379,97 @@ async function buyOne(o: Offer, n: number) {
   } finally { busy = false; await refreshInv(); refreshOffers(); }
 }
 
-async function forgeNow(buyFirst: boolean) {
+/** Buys what one piece of `k` is missing (one transaction per offer), then puts the piece on the anvil. */
+async function buyMissing(k: Kind) {
   if (busy) return;
   gesture = true; audio();
+  const p = makePlan(k);
   busy = true; renderForge();
+  let ok = true;
   try {
-    const item = ITEM_ID[kind], times = qty;
-    if (buyFirst) {
-      const p = makePlan();
-      say("BUYING", `${plural(p.buys.length, "purchase")}, then ONE forge transaction`);
-      for (const b of p.buys) { // one tx per offer, never one per unit
-        const rc = await tx("Buy", () => world.buy(b.offer.id, b.n));
-        if (!rc) return; // stop on the first failure: nothing is forged
-        sfx.coin(); scene.floatAt("rack", `+${b.n} ${ITEM_NAMES[b.offer.item]}`, "#9fd0ff");
-        await refreshInv();
-      }
+    for (const b of p.buys) {
+      const rc = await tx("Buy", () => world.buy(b.offer.id, b.n));
+      if (!rc) { ok = false; break; }
+      sfx.coin(); scene.floatAt("rack", `+${b.n} ${ITEM_NAMES[b.offer.item]}`, "#9fd0ff");
+      await refreshInv();
     }
-    say("FORGING", "Waiting for the chain…");
-    working = true;
-    const rc = await tx("Forge", () => world.craft(item, times));
-    working = false;
-    if (!rc) return;
-    const made = crafted(rc) || times; // from the confirmed Crafted event
-    celebrate(made, kind);
-  } finally { working = false; busy = false; await refreshInv(); refreshOffers(); }
+  } finally { busy = false; await refreshInv(); refreshOffers(); }
+  if (ok && makePlan(k).ready) choose(k);
 }
 
-/** The tx is confirmed: three blows, then quench, flash and the floating text. */
-function celebrate(n: number, k: Kind) {
-  [0, 190, 380].forEach((ms, i) => setTimeout(() => strike(1.1 + i * 0.25, false), ms));
-  setTimeout(() => {
-    scene.finish(); sfx.hiss(); sfx.done(); flashV = 1;
-    scene.floatAt("anvil", `+${n} ${ITEM_NAMES[ITEM_ID[k]]}${n > 1 ? "s" : ""}`, "#ffe27a", 0.7);
-    say(k === "sword" ? "SWORDS FORGED" : "PICKAXES FORGED", `${plural(n, ITEM_NAMES[ITEM_ID[k]].toLowerCase())} confirmed on chain`);
-  }, 620);
+/** The player picked a piece: it flies onto the anvil and the strikes begin. Nothing is spent yet. */
+function choose(k: Kind) {
+  if (busy || phase !== "pick" || !makePlan(k).ready) return;
+  gesture = true; audio();
+  kind = k; results = []; score = 0; armed = false; ending = false; lockUntil = 0;
+  showPhase("strike");
+  sfx.thud();
+  scene.place(k, () => { armed = true; markT = Math.random() * 2; sfx.clang(1); renderStrike(); renderHint(); });
+}
+
+function putBack() {
+  if (phase !== "strike" || results.length > 0 || ending) return;
+  scene.setItem(null); armed = false;
+  showPhase("pick"); renderForge();
+}
+
+/** All blows are used. Passed: forge it on chain. Failed: the piece is lost and so are the materials. */
+async function finishAttempt() {
+  const k = kind, passed = score >= NEED, total = score;
+  if (passed) {
+    showPhase("chain");
+    say("FORGING", "Waiting for the chain…");
+    busy = true; working = true; renderForge();
+    let rc: TransactionReceipt | null = null;
+    try { rc = await tx("Forge", () => world.craft(ITEM_ID[k], 1)); }
+    finally { working = false; busy = false; }
+    if (!rc) { // the chain refused: nothing was spent, the player may try again
+      scene.setItem(null);
+      showResult("bad", "NOT FORGED", "The chain refused, so nothing was spent.", "No transaction was confirmed.", "Back to the anvil");
+      await refreshInv(); return;
+    }
+    const made = crafted(rc) || 1;
+    celebrate(made, k, total);
+    showResult("good", total >= 600 ? "MASTERWORK!" : "FORGED!", `${total} of ${STRIKES * PTS_CORE} points. A ${nameOf(k)} is yours.`,
+      `Confirmed on chain: +${made} ${ITEM_NAMES[ITEM_ID[k]]}. The contract did the crafting; your strikes only decided that you got to ask.`, "Smith another");
+  } else {
+    scene.crumble(); sfx.hiss(); sfx.thud(); flashV = 1;
+    say("FAILED", `${total} points, ${NEED} needed`);
+    showResult("bad", "FAILED", `${total} of ${NEED} points. The ${nameOf(k)} cracked.`, "Burning the lost materials on chain…", "Try again", true);
+    busy = true; renderForge();
+    const lost = await burnMaterials(k);
+    busy = false;
+    const msg = lost.iron + lost.wood === 0 ? "Burning failed, so nothing was lost." : `Lost on chain: ${lost.iron} iron and ${lost.wood} wood, sent to a dead address.`;
+    setText("rcChain", msg);
+    ($("again") as HTMLButtonElement).disabled = false;
+    await refreshInv(); refreshOffers();
+  }
+}
+
+/** The real cost of failing: the recipe's iron and wood leave the wallet for good (two transactions). */
+async function burnMaterials(k: Kind) {
+  const r = RECIPE[k], lost = { iron: 0, wood: 0 };
+  if (await tx("Burn", () => world.transfer(DEAD, Item.IRON, r.iron))) {
+    lost.iron = r.iron;
+    if (await tx("Burn", () => world.transfer(DEAD, Item.WOOD, r.wood))) lost.wood = r.wood;
+  }
+  return lost;
+}
+
+function showResult(tone: "good" | "bad", title: string, sub: string, chain: string, again: string, hold = false) {
+  const big = $("rcTitle");
+  big.className = "big " + tone;
+  setText("rcTitle", title); setText("rcSub", sub); setText("rcChain", chain); setText("again", again);
+  ($("again") as HTMLButtonElement).disabled = hold;
+  showPhase("result");
+}
+
+/** The tx is confirmed: quench, flash and the floating text; the piece leaves the anvil for the rack. */
+function celebrate(n: number, k: Kind, pts: number) {
+  scene.finish(); sfx.hiss(); sfx.done(); flashV = 1;
+  scene.floatAt("anvil", `+${n} ${ITEM_NAMES[ITEM_ID[k]]}`, "#ffe27a", 0.7);
+  say(pts >= 600 ? "MASTERWORK" : k === "sword" ? "SWORD FORGED" : "PICKAXE FORGED", `${pts} points · confirmed on chain`);
+  setTimeout(() => { if (phase !== "strike") scene.setItem(null); }, 1400);
 }
 
 async function sell() {
@@ -348,51 +485,56 @@ async function sell() {
   } finally { busy = false; await refreshInv(); refreshOffers(); }
 }
 
-/* ───────────────────────── hammer timing (cosmetic) ───────────────────────── */
+/* ───────────────────────── the hammer game ───────────────────────── */
 
-let style = 0, combo = 0, sweet = 0.5;
-const track = { t: 0 };
-function moveSweet() { sweet = 0.28 + Math.random() * 0.44; $("sweet").style.left = `${(sweet - 0.08) * 100}%`; }
-moveSweet();
+// the zones are fixed in the middle of the bar; the marker sweeps across and gets faster every blow
+$("sweet").style.left = `${(0.5 - YELLOW) * 100}%`; $("sweet").style.width = `${YELLOW * 200}%`;
+$("core").style.left = `${(0.5 - CORE) * 100}%`; $("core").style.width = `${CORE * 200}%`;
+$("wStrikes").textContent = String(STRIKES);
 
-let lastHit = 0;
-function strike(power: number, scored: boolean) {
-  scene.strike(power, (p) => { p > 1.15 ? sfx.clang(p) : p < 0.75 ? sfx.thud() : sfx.clang(p); });
-  void scored;
-}
+let markT = 0;
+let forced: number | null = null; // dev hook only
+const tri = (x: number) => { const m = ((x % 2) + 2) % 2; return m < 1 ? m : 2 - m; };
+const sweepSpeed = () => 1.0 + 0.09 * results.length; // bar lengths per second
+const markPos = () => forced ?? tri(markT);
+
 function hammer() {
   gesture = true; audio();
   const now = performance.now();
-  if (now - lastHit < 220) return;
-  lastHit = now;
-  const m = 0.5 + 0.5 * Math.sin(track.t * 2.6);
-  const off = Math.abs(m - sweet);
-  const rating = off < 0.045 ? "PERFECT" : off < 0.12 ? "GOOD" : "MISS";
-  if (rating === "MISS") combo = 0; else combo++;
-  const pts = rating === "PERFECT" ? 100 : rating === "GOOD" ? 40 : 0;
-  style += Math.round(pts * (1 + combo * 0.1));
-  strike(rating === "PERFECT" ? 1.6 : rating === "GOOD" ? 1.0 : 0.55, true);
-  scene.floatAt("anvil", rating === "MISS" ? "miss" : rating === "PERFECT" ? "PERFECT!" : "good", rating === "PERFECT" ? "#ffe27a" : rating === "GOOD" ? "#fff3d0" : "#b0b8c8", rating === "PERFECT" ? 0.55 : 0.4);
-  setText("combo", combo > 1 ? `STYLE ${style} · x${combo}` : `STYLE ${style}`);
-  moveSweet();
+  if (phase !== "strike" || !armed || ending || now < lockUntil) return;
+  lockUntil = now + 480;
+  const d = Math.abs(markPos() - 0.5);
+  const r: "c" | "y" | "m" = d <= CORE ? "c" : d <= YELLOW ? "y" : "m";
+  const pts = r === "c" ? PTS_CORE : r === "y" ? PTS_YELLOW : 0;
+  results.push(r); score += pts;
+  scene.strike(r === "c" ? 1.6 : r === "y" ? 1.0 : 0.55, (p) => { p > 1.15 ? sfx.clang(p) : p < 0.75 ? sfx.thud() : sfx.clang(p); });
+  scene.warm(0.25 + 0.75 * Math.min(1, score / (STRIKES * PTS_CORE)));
+  scene.floatAt("anvil", r === "c" ? `PERFECT +${pts}` : r === "y" ? `good +${pts}` : "miss", r === "c" ? "#ffe27a" : r === "y" ? "#fff3d0" : "#b0b8c8", r === "c" ? 0.55 : 0.42);
+  setText("stRate", r === "c" ? "PERFECT!" : r === "y" ? "Good" : "Miss");
+  $("stRate").className = "big " + (r === "m" ? "bad" : "good");
+  markT = Math.random() * 2; // never the same rhythm twice
+  if (results.length >= STRIKES) { ending = true; setTimeout(finishAttempt, 900); }
+  renderStrike(); renderHint();
 }
 $("hammerBtn").onclick = hammer;
+$("strikeBtn").onclick = hammer;
 canvas.addEventListener("pointerdown", hammer);
 window.addEventListener("keydown", (e) => {
   if (e.code !== "Space" || (e.target as HTMLElement).closest("input,select,textarea,button")) return;
-  e.preventDefault(); hammer();
+  if (phase === "strike") e.preventDefault();
+  hammer();
 });
 
 /* ───────────────────────── controls ───────────────────────── */
 
-const setKind = (k: Kind) => { kind = k; scene.setItem(k); renderForge(); };
-$("tabSword").onclick = () => setKind("sword");
-$("tabPick").onclick = () => setKind("pickaxe");
-$("minus").onclick = () => { qty = Math.max(1, qty - 1); renderForge(); };
-$("plus").onclick = () => { qty = Math.min(50, qty + 1); renderForge(); };
-$("max").onclick = () => { qty = Math.max(1, Math.min(50, maxCraftable())); renderForge(); };
-$("forgeBtn").onclick = () => forgeNow(false);
-$("buyBtn").onclick = () => forgeNow(true);
+$("pickSword").onclick = () => (makePlan("sword").ready ? choose("sword") : buyMissing("sword"));
+$("pickPick").onclick = () => (makePlan("pickaxe").ready ? choose("pickaxe") : buyMissing("pickaxe"));
+$("putBack").onclick = putBack;
+$("again").onclick = () => { scene.setItem(null); results = []; score = 0; showPhase("pick"); setText("stRate", " "); renderForge(); };
+$("tabForge").onclick = () => showTab("forge");
+$("tabMarket").onclick = () => showTab("market");
+$("tabSell").onclick = () => showTab("sell");
+$("wEnter").onclick = () => { gesture = true; audio(); sfx.thud(); $("welcome").classList.remove("on"); };
 $("sell").onclick = sell;
 for (const id of ["amt", "price", "item"]) $(id).addEventListener("input", renderSell);
 $("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "🔇" : "🔊"; gesture = true; };
@@ -402,18 +544,19 @@ $("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "�
 let last = performance.now(), autoT = 0;
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  track.t += dt;
-  $("mk").style.left = `${(0.5 + 0.5 * Math.sin(track.t * 2.6)) * 100}%`;
+  if (phase === "strike" && armed && !ending && now >= lockUntil) markT += dt * sweepSpeed();
+  $("mk").style.left = `${markPos() * 100}%`;
   $("heatFill").style.width = `${Math.round(scene.heat() * 100)}%`;
-  if (working) { autoT -= dt; if (autoT <= 0) { autoT = 0.5; strike(0.9, false); } } else autoT = 0;
+  if (working) { autoT -= dt; if (autoT <= 0) { autoT = 0.5; scene.strike(0.9, (p) => sfx.clang(p)); } } else autoT = 0;
   flashV = Math.max(0, flashV - dt * 2);
   $("flash").style.opacity = String(flashV * 0.6);
   syncBanner(dt);
   scene.render();
   requestAnimationFrame(frame);
 }
-scene.setItem("sword");
+scene.setItem(null);
+showPhase("pick");
 renderForge();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__forge = { scene, get inv() { return inv; }, makePlan, hammer, celebrate, forgeNow };
+if (import.meta.env.DEV) (window as any).__forge = { scene, get inv() { return inv; }, get phase() { return phase; }, get score() { return score; }, makePlan, choose, hammer, finishAttempt, force: (v: number | null) => { forced = v; }, NEED, STRIKES };

@@ -428,6 +428,7 @@ let busy = false;
 function renderLobby() {
   $("cnt").textContent = String(want);
   $("own").textContent = `you own ${swords}`;
+  $("wOwn").textContent = swords > 0 ? `You hold ${swords} sword${swords > 1 ? "s" : ""}: ${swords} knight${swords > 1 ? "s" : ""} ready to march.` : "You hold no swords yet. Forge them in Forge It or buy them in the lobby.";
   $("dmgPer").textContent = String(RULES.SWORD_DAMAGE);
   $("plan").textContent = `${want} sword${want > 1 ? "s" : ""} → ${want} knight${want > 1 ? "s" : ""}, ${want * RULES.SWORD_DAMAGE} damage to the boss, up to ${want * RULES.BOSS_REWARD_PER_SWORD} gold.`;
   const enter = $("enter") as HTMLButtonElement;
@@ -548,6 +549,7 @@ function showResult() {
 
 $("again").onclick = () => { g.phase = "lobby"; frozen = null; g.chain = null; g.knights = []; g.bossE = null; g.dragonMode = "off"; g.n = want; $("result").classList.remove("on"); $("lobby").classList.add("on"); syncStrip(); refreshInv(); refreshOffers(); };
 $("enter").onclick = enterReal;
+$("wEnter").onclick = () => { gesture = true; audio(); $("welcome").classList.remove("on"); $("lobby").classList.add("on"); };
 $("practice").onclick = startPractice;
 $("hourglass").onclick = () => { gesture = true; audio(); startWave(); };
 $("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "🔇" : "🔊"; gesture = true; };
