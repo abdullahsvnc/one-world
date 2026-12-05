@@ -401,7 +401,7 @@ async function buyMissing(k: Kind) {
 function choose(k: Kind) {
   if (busy || phase !== "pick" || !makePlan(k).ready) return;
   gesture = true; audio();
-  kind = k; results = []; score = 0; armed = false; ending = false; lockUntil = 0;
+  kind = k; results = []; score = 0; armed = false; ending = false; lockUntil = 0; frozenPos = null;
   showPhase("strike");
   sfx.thud();
   scene.place(k, () => { armed = true; markT = Math.random() * 2; sfx.clang(1); renderStrike(); renderHint(); });
@@ -496,14 +496,18 @@ let markT = 0;
 let forced: number | null = null; // dev hook only
 const tri = (x: number) => { const m = ((x % 2) + 2) % 2; return m < 1 ? m : 2 - m; };
 const sweepSpeed = () => 1.0 + 0.09 * results.length; // bar lengths per second
-const markPos = () => forced ?? tri(markT);
+let frozenPos: number | null = null; // after a blow the marker stays where you hit until the pause ends
+let shownPos = 0;                    // the position the player actually sees; a blow is judged on THIS
+const markPos = () => forced ?? frozenPos ?? tri(markT);
 
 function hammer() {
   gesture = true; audio();
   const now = performance.now();
   if (phase !== "strike" || !armed || ending || now < lockUntil) return;
   lockUntil = now + 480;
-  const d = Math.abs(markPos() - 0.5);
+  const hitAt = forced ?? shownPos;
+  frozenPos = hitAt;
+  const d = Math.abs(hitAt - 0.5);
   const r: "c" | "y" | "m" = d <= CORE ? "c" : d <= YELLOW ? "y" : "m";
   const pts = r === "c" ? PTS_CORE : r === "y" ? PTS_YELLOW : 0;
   results.push(r); score += pts;
@@ -512,7 +516,6 @@ function hammer() {
   scene.floatAt("anvil", r === "c" ? `PERFECT +${pts}` : r === "y" ? `good +${pts}` : "miss", r === "c" ? "#ffe27a" : r === "y" ? "#fff3d0" : "#b0b8c8", r === "c" ? 0.55 : 0.42);
   setText("stRate", r === "c" ? "PERFECT!" : r === "y" ? "Good" : "Miss");
   $("stRate").className = "big " + (r === "m" ? "bad" : "good");
-  markT = Math.random() * 2; // never the same rhythm twice
   if (results.length >= STRIKES) { ending = true; setTimeout(finishAttempt, 900); }
   renderStrike(); renderHint();
 }
@@ -544,8 +547,10 @@ $("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "ðŸ”
 let last = performance.now(), autoT = 0;
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (phase === "strike" && armed && !ending && now >= lockUntil) markT += dt * sweepSpeed();
-  $("mk").style.left = `${markPos() * 100}%`;
+  if (frozenPos !== null && now >= lockUntil && !ending) { frozenPos = null; markT = Math.random() * 2; } // fresh rhythm each blow
+  if (phase === "strike" && armed && !ending && frozenPos === null) markT += dt * sweepSpeed();
+  shownPos = markPos();
+  $("mk").style.left = `${shownPos * 100}%`;
   $("heatFill").style.width = `${Math.round(scene.heat() * 100)}%`;
   if (working) { autoT -= dt; if (autoT <= 0) { autoT = 0.5; scene.strike(0.9, (p) => sfx.clang(p)); } } else autoT = 0;
   flashV = Math.max(0, flashV - dt * 2);
