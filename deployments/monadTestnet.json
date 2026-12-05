@@ -3,6 +3,10 @@
   "chainId": 10143,
   "address": "0xc346309473df30f6acdbbe8e8bd8294eab71f262",
   "bountyBoard": "0xf48b21730cd0cfd097f8b34acd499a2e5b66372d",
+  "monMarket": "0x7377042d779e526ef56cd4188b051f008855e272",
+  "marketGameId": 3,
+  "mineGameId": 0,
   "deployBlock": 85532774,
+  "marketBlock": 85541068,
   "tx": "0x0f183c26d3b681088ab468300a99ed577628dfee74dd2ac760484c33c8b0c721"
 }
