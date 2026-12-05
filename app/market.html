@@ -5,7 +5,9 @@
   body.market { --accent:#4cc3ff; }
   .mon { color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums; }
   .tabs { display:flex; gap:6px; flex-wrap:wrap; }
-  .tabs button.on, .seg button.on { border-color:var(--accent); color:var(--accent); }
+  /* unselected tabs are outlined; the selected one is filled, with dark text so it stays readable */
+  .tabs button, .seg button { background:transparent; color:var(--text); border:1px solid var(--line); }
+  .tabs button.on, .seg button.on { background:var(--accent); border-color:var(--accent); color:#111; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
   th { text-align:left; color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.05em; padding:6px 8px; border-bottom:1px solid var(--line); }
   td { padding:7px 8px; border-bottom:1px solid #20242d; font-variant-numeric:tabular-nums; }
