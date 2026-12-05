@@ -45,6 +45,12 @@
 - Default prices: iron/wood 1, sword 16 (sim). 
 - NOT DONE: per-function gas limits (needs testnet measurement after deploy; Monad cold access costs differ from Hardhat), fallback RPC in SDK, BountyBoard UI (none; contract + tests only).
 
+## Hosting (in progress)
+- Decision: Vercel for app + gas drip as Vercel function api/drip.ts (same origin /api/drip) instead of laptop+tunnel (no tunnel tool installed, quick-tunnel URL changes per run, laptop dependency). vercel.json: npm ci, npm run build, output app/dist. app/.env.production: VITE_FUNDER_URL=/api.
+- Drip rule (stateless): send FUNDER_DRIP_MON (0.5) only if balance < FUNDER_REFILL_BELOW_MON (0.1); client asks when < 0.05 MON. Nonce-collision retry x3. Drain by many fresh wallets possible (testnet MON only). Tested locally via harness: 405/400/200 OK.
+- USER STEPS: Vercel -> Add New Project -> import abdullahsvnc/one-world -> env FUNDER_PRIVATE_KEY (copy from local .env, testnet-only), FUNDER_DRIP_MON=0.5 -> Deploy. Then give us the URL -> `APP_URL=<url> npx hardhat run scripts/register-games.ts --network monadTestnet` (use MONAD_RPC_URL=https://rpc.ankr.com/monad_testnet).
+- Funder balance 3.47 MON (~6 drips). devnads faucet flagged "suspicious activity" after 3 rapid requests: get more MON from organizers / faucet.monad.xyz.
+
 ## TESTNET DEPLOYMENT (live, verified)
 - WorldCore 0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14 (block 85502917), BountyBoard 0xeab8e0496b34f0d44b2276a754e4ae7d6c1ea12b. Verified exact on MonadVision (Sourcify) AND Monadscan (via devnads /v1/verify). deployments/monadTestnet.json, app/.env.production.
 - Games NOT registered yet (registry is permanent; waiting for a public APP_URL): `APP_URL=... npx hardhat run scripts/register-games.ts --network monadTestnet`.

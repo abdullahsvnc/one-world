@@ -38,7 +38,8 @@ export function readOnlyWorld(): World {
 /** Asks the funder for a little gas if the burner is empty. */
 export async function ensureGas(world: World) {
   const bal = await world.read.nativeBalance();
-  if (bal > 0n || !CONFIG.funderUrl) return;
+  // ask for gas when fewer than ~5 actions are left (one action is ~0.01 MON on Monad testnet)
+  if (bal >= 50_000_000_000_000_000n || !CONFIG.funderUrl) return;
   toast("Getting testnet gas…");
   const r = await fetch(`${CONFIG.funderUrl}/drip`, {
     method: "POST",
