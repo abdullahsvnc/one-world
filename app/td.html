@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Forge Defense · One World</title>
+<link rel="stylesheet" href="./style.css" />
+<style>
+  /* Page-local styles: style.css belongs to another teammate, so the game keeps its own. */
+  :root { --ink:#2f2312; --wood:#8a5a2e; --wood-d:#5e3a1c; --parch:#f6e6b0; --parch-d:#e7cf8a; --gold:#ffd35c; }
+  body.td { --accent:#ffb347; background:#2b1d14; color:#f6e3b4; font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; }
+  body.td header { background:linear-gradient(#4a3019,#3a2616); border-bottom:3px solid #1f140a; }
+  body.td header h1 { color:var(--gold); text-shadow:0 2px 0 var(--ink); }
+  body.td header .tag, body.td .back { color:#d9c28a; }
+  body.td #hud .addr { color:#d9c28a; }
+  .stage { max-width:1100px; margin:14px auto 28px; padding:0 14px; display:grid; gap:12px; }
+  .wrap { position:relative; border:4px solid var(--ink); border-radius:16px; overflow:hidden; background:#5f8f34;
+          box-shadow:0 0 0 3px #8a5a2e, 0 14px 40px rgba(0,0,0,.5); }
+  canvas#c { display:block; width:100%; aspect-ratio:16/9; touch-action:none; }
+
+  /* ── cartoon text and buttons ── */
+  .stroke { -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; font-weight:900; letter-spacing:.02em; }
+  button { font-family:inherit; border:3px solid var(--ink); border-radius:12px; font-weight:900; cursor:pointer;
+           background:linear-gradient(#a67342,#7a4f27); color:#fff3d0; text-shadow:0 2px 0 var(--ink);
+           box-shadow:0 3px 0 var(--ink); transition:transform .06s; }
+  button:active:not(:disabled) { transform:translateY(2px); box-shadow:0 1px 0 var(--ink); }
+  button:disabled { opacity:.55; cursor:default; }
+  button.cta { background:linear-gradient(#ffe27a,#f0a81f); color:#3a2208; text-shadow:0 1px 0 rgba(255,255,255,.5); }
+  button.ghost { background:linear-gradient(#a67342,#7a4f27); color:#fff3d0; border:3px solid var(--ink); }
+
+  /* ── in-canvas HUD (HTML overlay, so it stays crisp and tappable) ── */
+  .hud { position:absolute; inset:0; pointer-events:none; }
+  .hud-top { position:absolute; top:10px; left:10px; right:10px; display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .plate { padding:7px 18px; border-radius:10px; border:3px solid #12151c; color:#fff; font-weight:900; letter-spacing:.06em;
+           font-size:clamp(11px,1.7vw,18px); background:linear-gradient(#444a5a,#272b36); box-shadow:inset 0 0 0 2px #646b7d, 0 3px 0 rgba(0,0,0,.35); }
+  .woodbar { display:flex; align-items:center; gap:clamp(8px,1.8vw,22px); padding:5px clamp(8px,1.6vw,18px); border-radius:10px; border:3px solid var(--ink);
+             background:linear-gradient(#9a6a38,#6c4421); box-shadow:inset 0 0 0 2px #b58350, 0 3px 0 rgba(0,0,0,.35); font-weight:900; }
+  .woodbar .it { display:flex; align-items:center; gap:6px; font-size:clamp(12px,1.9vw,22px); color:#ffe27a; text-shadow:0 2px 0 var(--ink); font-variant-numeric:tabular-nums; }
+  .woodbar .it i { font-style:normal; font-size:1.15em; filter:drop-shadow(0 2px 0 var(--ink)); }
+  .woodbar .it.red { color:#ff6b6b; }
+  .hg { position:absolute; right:12px; bottom:12px; display:grid; justify-items:center; gap:4px; pointer-events:auto; }
+  .hg button { width:clamp(54px,8vw,84px); height:clamp(54px,8vw,84px); border-radius:50%; padding:0; font-size:clamp(24px,4vw,40px);
+               background:radial-gradient(circle at 35% 30%,#3a5a86,#1c2f4d); border:4px solid var(--ink); box-shadow:0 0 0 4px #8a5a2e, 0 4px 0 4px var(--ink); }
+  .hg button.ready { animation:pulse 1s infinite; background:radial-gradient(circle at 35% 30%,#ffe27a,#f0a81f); }
+  .hg button.busy { animation:spin 3s linear infinite; }
+  .hg .lbl { font-size:clamp(9px,1.3vw,13px); color:#fff3d0; background:var(--ink); border-radius:8px; padding:2px 8px; font-weight:900; letter-spacing:.05em; }
+  .hg .lbl:empty { display:none; }
+  @keyframes pulse { 50% { transform:scale(1.1); } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .bossbar { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); width:min(520px,52%); padding:5px 10px 8px; border-radius:10px;
+             border:3px solid var(--ink); background:linear-gradient(#9a6a38,#6c4421); box-shadow:inset 0 0 0 2px #b58350, 0 3px 0 rgba(0,0,0,.35); }
+  .bossbar .row { display:flex; justify-content:space-between; font-weight:900; font-size:clamp(9px,1.3vw,13px); color:#fff3d0; text-shadow:0 2px 0 var(--ink); margin-bottom:3px; }
+  .bossbar .track { height:clamp(9px,1.6vw,16px); border-radius:8px; background:var(--ink); padding:2px; }
+  .bossbar .fill { height:100%; width:100%; border-radius:6px; background:linear-gradient(#ff8a7a,#e5484d); transition:none; }
+  .banner { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); text-align:center; opacity:0; pointer-events:none; width:90%; }
+  .banner b { display:block; font-size:clamp(26px,6vw,62px); color:#ffe9b0; }
+  .banner span { display:block; font-size:clamp(12px,2vw,20px); color:#fff3d0; font-weight:900; text-shadow:0 2px 0 var(--ink); }
+  .flash { position:absolute; inset:0; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center, rgba(255,40,60,0) 45%, rgba(255,40,60,.8)); }
+
+  /* ── parchment panels ── */
+  .overlay { position:absolute; inset:0; display:none; place-items:center; padding:14px; overflow:auto; background:rgba(25,40,10,.55); backdrop-filter:blur(2px); }
+  .overlay.on { display:grid; }
+  .card { position:relative; width:min(560px,100%); color:#4a3418; border:6px solid #6b4423; border-radius:16px; padding:18px 22px;
+          background:linear-gradient(#f9ecbd,var(--parch-d)); box-shadow:inset 0 0 0 3px #c79a5a, 0 0 0 3px var(--ink), 0 12px 30px rgba(0,0,0,.5); }
+  .card::before, .card::after { content:""; position:absolute; top:10px; width:11px; height:11px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff,#9aa0aa); border:2px solid var(--ink); }
+  .card::before { left:10px; } .card::after { right:10px; }
+  .card h2 { margin:0 0 4px; font-size:26px; color:#fff3d0; -webkit-text-stroke:6px var(--ink); paint-order:stroke fill; font-weight:900; text-transform:none; letter-spacing:.02em; }
+  .card h3 { margin:14px 0 6px; font-size:12px; color:#8a5a2e; text-transform:uppercase; letter-spacing:.1em; font-weight:900; }
+  .card p { margin:6px 0; }
+  .stepper { display:flex; align-items:center; gap:12px; margin:10px 0 4px; flex-wrap:wrap; }
+  .stepper button { width:42px; height:42px; padding:0; font-size:22px; }
+  .stepper .num { min-width:64px; text-align:center; font-size:42px; font-weight:900; color:#d84a2a; -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; }
+  .note { font-size:13px; color:#7a5a30; }
+  .warn { font-size:13px; color:#a1480f; font-weight:700; }
+  .btnrow { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .btnrow button { padding:11px 18px; font-size:15px; }
+  .chain { border:3px solid #3f7a45; background:rgba(110,190,110,.2); border-radius:10px; padding:10px 12px; font-size:14px; color:#25451f; font-weight:700; }
+  .cosmetic { border:3px dashed #a98350; border-radius:10px; padding:10px 12px; font-size:14px; font-weight:700; }
+  .offers td { padding:5px 6px; font-size:14px; border-bottom:2px solid #d9bd7c; color:#4a3418; }
+  .offers .dim { color:#8a6a3a; }
+  .offers button { padding:4px 10px; font-size:13px; }
+
+  .strip { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:10px 14px; border:3px solid var(--ink); border-radius:12px;
+           background:linear-gradient(#6c4421,#553416); box-shadow:inset 0 0 0 2px #8a5a2e; }
+  .strip .hint { flex:1 1 260px; font-size:14px; color:#f6e3b4; font-weight:700; }
+  .strip .sp { display:flex; gap:8px; }
+  .strip button { padding:7px 14px; }
+  .back { text-decoration:none; font-size:13px; }
+  @media (max-width:700px) {
+    .overlay { position:static; background:none; backdrop-filter:none; padding:10px 0 0; }
+    .overlay.on { display:block; }
+    .card { width:100%; }
+    .stage { padding:0 8px; }
+    .bossbar { width:60%; bottom:8px; } .hg { right:8px; bottom:8px; }
+  }
+</style></head>
+<body class="td">
+<header>
+  <h1>⚔ Forge Defense</h1><span class="tag">a One World game · defend the forge, strike the world boss</span>
+  <a class="back" href="./index.html">← all apps</a>
+  <div id="hud">connecting…</div>
+</header>
+<div class="stage">
+  <div class="wrap" id="wrap">
+    <canvas id="c" aria-label="Forge Defense game"></canvas>
+
+    <div class="hud">
+      <div class="hud-top">
+        <div class="plate" id="hTitle">FORGE DEFENSE</div>
+        <div class="woodbar">
+          <span class="it" title="Score (cosmetic)"><i>🪙</i><span id="hScore">0</span></span>
+          <span class="it" title="Wave"><i>⚔️</i><span id="hWave">0 OF 5</span></span>
+          <span class="it red" title="Forge lives"><i>❤️</i><span id="hLives">10</span></span>
+        </div>
+      </div>
+      <div class="bossbar">
+        <div class="row"><span id="bossName">WORLD BOSS</span><span id="bossHp">…</span></div>
+        <div class="track"><div class="fill" id="bossFill"></div></div>
+      </div>
+      <div class="hg"><button id="hourglass" aria-label="Start wave" disabled>⏳</button><span class="lbl" id="hgLabel"></span></div>
+      <div class="banner" id="banner"><b class="stroke" id="bannerText"></b><span id="bannerSub"></span></div>
+      <div class="flash" id="flash"></div>
+    </div>
+
+    <!-- Lobby: pick how many swords to bring -->
+    <div class="overlay on" id="lobby"><div class="card">
+      <h2>Forge Defense</h2>
+      <p class="note">Goblins pour out of the world boss's cave. Each sword you bring is a knight who guards the forge. Hold five waves, then the dragon itself comes. Break its armor and your swords strike.</p>
+      <h3>Swords to bring</h3>
+      <div class="stepper">
+        <button class="ghost" id="minus" aria-label="fewer swords">−</button>
+        <div class="num" id="cnt">3</div>
+        <button class="ghost" id="plus" aria-label="more swords">+</button>
+        <span class="note" id="own"></span>
+      </div>
+      <p class="note" id="plan"></p>
+      <p class="warn">Entering burns the swords on-chain. Damage and gold are fixed by the contract (sword × <span id="dmgPer"></span> damage). How well you play only changes the score on screen.</p>
+      <div class="btnrow">
+        <button class="cta" id="enter">Burn swords &amp; defend</button>
+        <button class="ghost" id="practice">Practice (nothing on chain)</button>
+      </div>
+      <h3>Need swords? Cheapest offers</h3>
+      <table class="offers"><tbody id="offers"></tbody></table>
+    </div></div>
+
+    <!-- Result -->
+    <div class="overlay" id="result"><div class="card">
+      <h2 id="rTitle">Victory</h2>
+      <p class="note" id="rSub"></p>
+      <h3>On screen (cosmetic)</h3>
+      <div class="cosmetic" id="rGame"></div>
+      <h3>On chain (the real result)</h3>
+      <div class="chain" id="rChain"></div>
+      <div class="btnrow"><button class="cta" id="again">Back to lobby</button></div>
+    </div></div>
+  </div>
+
+  <div class="strip" id="strip">
+    <span class="hint" id="hint">Pick your swords to begin.</span>
+    <span class="sp">
+      <button class="ghost" id="mute" title="Toggle sound">🔊</button>
+      <button class="ghost" id="speed" title="Game speed">1×</button>
+    </span>
+  </div>
+</div>
+<script type="module" src="./src/td.ts"></script>
+</body></html>
