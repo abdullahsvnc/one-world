@@ -12,7 +12,8 @@
     "dev": "vite app",
     "build": "vite build app",
     "funder": "tsx tools/funder.ts",
-    "lumberjack": "tsx scripts/lumberjack.ts"
+    "lumberjack": "tsx scripts/lumberjack.ts",
+    "withdraw": "hardhat run scripts/withdraw.ts"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox-viem": "^4.1.2",

@@ -15,6 +15,7 @@ export default defineConfig({
         battle: resolve(__dirname, "battle.html"),
         td: resolve(__dirname, "td.html"),
         dashboard: resolve(__dirname, "dashboard.html"),
+        market: resolve(__dirname, "market.html"),
       },
     },
   },

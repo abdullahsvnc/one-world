@@ -3,6 +3,7 @@
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { Address, Hex } from "viem";
 import { createWorld, revertReason, RULES, type World } from "../../sdk/world";
+import { createMarket, type Market } from "../../sdk/market";
 
 export const CONFIG = {
   chain: (import.meta.env.VITE_CHAIN ?? "local") as "monad" | "local",
@@ -10,6 +11,10 @@ export const CONFIG = {
   deployBlock: BigInt(import.meta.env.VITE_DEPLOY_BLOCK ?? 0),
   funderUrl: import.meta.env.VITE_FUNDER_URL as string | undefined,
   rpcUrl: import.meta.env.VITE_RPC_URL as string | undefined,
+  market: import.meta.env.VITE_MARKET_ADDRESS as Address | undefined,
+  marketBlock: BigInt(import.meta.env.VITE_MARKET_BLOCK || import.meta.env.VITE_DEPLOY_BLOCK || 0),
+  marketGameId: Number(import.meta.env.VITE_MARKET_GAME_ID || NaN),
+  mineGameId: Number(import.meta.env.VITE_MINE_GAME_ID || NaN),
 };
 
 /**
@@ -29,6 +34,13 @@ export function burnerKey(): Hex {
 export function playerWorld(): World {
   if (!CONFIG.address) throw new Error("VITE_WORLD_ADDRESS is not set. Run the deploy script first.");
   return createWorld({ chain: CONFIG.chain, address: CONFIG.address, rpcUrl: CONFIG.rpcUrl, privateKey: burnerKey() });
+}
+
+/** MON market client for this player's burner wallet. Throws if the market is not deployed. */
+export function playerMarket(world: World): Market {
+  if (!CONFIG.market) throw new Error("VITE_MARKET_ADDRESS is not set. Run the deploy script first.");
+  const cfg = { chain: CONFIG.chain, address: CONFIG.address, rpcUrl: CONFIG.rpcUrl, privateKey: burnerKey() };
+  return createMarket(cfg, CONFIG.market, world);
 }
 
 export function readOnlyWorld(): World {
@@ -72,6 +84,10 @@ const FRIENDLY: Record<string, string> = {
   InsufficientBalance: "You do not have enough of that.",
   RegionDepleted: "This region is empty. Try another one.",
   OfferEmpty: "That offer is sold out.",
+  ListingEmpty: "Someone bought it first.",
+  WrongPayment: "Price changed. Refresh and try again.",
+  NotSeller: "Only the seller can cancel this.",
+  NothingOwed: "Nothing to withdraw.",
 };
 
 /** Runs a world action, shows a friendly error, refreshes the HUD. Returns true on success. */

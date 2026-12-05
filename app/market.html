@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>World Market · One World</title><link rel="stylesheet" href="./style.css" />
+<style>
+  body.market { --accent:#4cc3ff; }
+  .mon { color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .tabs button.on, .seg button.on { border-color:var(--accent); color:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.05em; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td { padding:7px 8px; border-bottom:1px solid #20242d; font-variant-numeric:tabular-nums; }
+  td input { width:64px; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .panel h2 { margin:0 0 10px; font-size:15px; }
+  .panel h2 .dim { font-weight:400; font-size:13px; }
+  .form { display:grid; gap:10px; }
+  .form input, .form select { width:120px; }
+  #payout { border-color:var(--accent); }
+  @media (max-width:800px) { .cols { grid-template-columns:1fr; } }
+</style></head>
+<body class="market">
+<header><a class="back" href="./index.html">← Back</a><h1>🏪 World Market</h1><span class="tag">sell what you made, for MON</span>
+  <div id="hud">connecting…</div><span id="mon" class="mon"></span></header>
+<main>
+  <section class="panel">
+    <h2>For sale <span class="dim">cheapest first · every sale is one on-chain swap</span></h2>
+    <div class="tabs" id="tabs"></div>
+    <table style="margin-top:10px"><thead><tr><th>Item</th><th>Seller</th><th>Left</th><th>Price each</th><th>Amount</th><th></th></tr></thead>
+      <tbody id="listings"></tbody></table>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>Sell</h2>
+      <div class="form">
+        <div class="row">Item <select id="sItem"></select> <span class="dim" id="sHave"></span></div>
+        <div class="row">Amount <input id="sAmt" type="number" value="5" min="1" /> <button id="sAll">All</button></div>
+        <div class="row">Price <input id="sPrice" type="text" value="0.002" inputmode="decimal" /> MON each</div>
+        <div class="row"><button class="cta" id="sList">List for MON</button></div>
+        <p class="dim" style="margin:0;font-size:13px">Your items wait in the market contract until someone buys them or you cancel. 2.5% of each sale goes to the developer of the game that made the sale.</p>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>My listings</h2>
+      <table><tbody id="mine"></tbody></table>
+      <div id="payout" class="panel" style="margin-top:12px" hidden>
+        <h2>Pending payout</h2>
+        <div class="row"><span class="mon" id="owed"></span><button id="withdraw">Withdraw</button></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>Developer earnings <span class="dim">public, read from the chain</span></h2>
+      <table><thead><tr><th>Game</th><th>Developer</th><th>Sales</th><th>Earned</th></tr></thead><tbody id="devs"></tbody></table>
+      <p class="dim" style="margin:10px 0 0;font-size:13px">No owner takes a cut. The game that brings a buyer earns 2.5%. Anyone can register a game and earn the same way.</p>
+    </section>
+    <section class="panel"><h2>Live trades</h2><div class="feed" id="feed"><div class="empty dim">Waiting for the first trade…</div></div></section>
+  </div>
+</main>
+<script type="module" src="./src/market.ts"></script>
+</body></html>
