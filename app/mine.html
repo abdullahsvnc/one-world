@@ -88,9 +88,11 @@
     <section class="card">
       <h2>Sell to smiths</h2>
       <div class="row"><button id="selIron" class="on">⛓ Iron</button><button id="selWood">🪵 Wood</button><span class="note" id="have"></span></div>
+      <div class="row">Paid in <button id="curMon" class="on">◆ MON</button><button id="curGold">🪙 Gold</button></div>
       <div class="row">Amount <input id="amt" type="number" value="10" min="1" /> <button id="all">All</button>
-        at <input id="price" type="number" value="1" min="1" /> 🪙 each</div>
-      <div class="row"><button class="cta" id="sell">List on the world market</button></div>
+        at <input id="price" type="text" inputmode="decimal" value="0.001" style="width:80px" /> <span id="unit">MON each</span></div>
+      <div class="row"><button class="cta" id="sell">List on the World Market</button></div>
+      <p class="note" id="monNote">Anyone can buy it for MON on the <a href="./market.html">World Market</a>.</p>
       <p class="note">Smiths buy iron and wood in <a href="./forge.html">Forge It</a> to make swords and pickaxes.</p>
     </section>
     <section class="card">

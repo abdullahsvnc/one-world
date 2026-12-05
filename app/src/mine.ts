@@ -2,7 +2,7 @@
 // Gas: Monad bills per transaction, so clicks on one region are collected and sent as ONE gatherBatch
 // tx after a short pause (~48k gas for 5 clicks instead of ~243k for 5 single txs).
 import { parseEventLogs } from "viem";
-import { act, ensureGas, mountHud, playerWorld, toast } from "./common";
+import { act, CONFIG, ensureGas, mountHud, playerMarket, playerWorld, toast } from "./common";
 import { IRON_REGIONS, RULES, worldAbi } from "../../sdk/world";
 import { createMineScene } from "./mine3d";
 
@@ -230,13 +230,43 @@ function pickItem(i: number) {
 $("selIron").onclick = () => pickItem(1);
 $("selWood").onclick = () => pickItem(2);
 $("all").onclick = () => { $<HTMLInputElement>("amt").value = String(item === 1 ? inv.iron : inv.wood); };
+// Paid in MON (World Market, MonMarket contract) or gold (WorldCore's own exchange).
+const market = CONFIG.market ? playerMarket(world) : undefined;
+let inMon = !!market;
+const priceText = { mon: "0.001", gold: "1" };
+function pickCurrency(mon: boolean) {
+  const p = $<HTMLInputElement>("price");
+  priceText[inMon ? "mon" : "gold"] = p.value;
+  inMon = mon && !!market;
+  p.value = priceText[inMon ? "mon" : "gold"];
+  $("unit").textContent = inMon ? "MON each" : "🪙 each";
+  $("sell").textContent = inMon ? "List on the World Market" : "List for gold";
+  $("monNote").hidden = !inMon;
+  $("curMon").classList.toggle("on", inMon);
+  $("curGold").classList.toggle("on", !inMon);
+}
+$("curMon").onclick = () => pickCurrency(true);
+$("curGold").onclick = () => pickCurrency(false);
+pickCurrency(inMon);
+if (!market) $("curMon").hidden = true;
+
 $("sell").onclick = () => {
   const amt = Number($<HTMLInputElement>("amt").value);
-  const price = Number($<HTMLInputElement>("price").value);
-  if (!(amt > 0) || !(price > 0)) return toast("Enter an amount and a price above 0", true);
-  act("List", () => world.createOffer(item, amt, price), refreshHud).then((ok) => {
+  const priceStr = $<HTMLInputElement>("price").value;
+  if (!(amt > 0) || !Number.isInteger(amt)) return toast("Enter an amount above 0", true);
+  let call: () => Promise<{ hash: string; done: Promise<unknown> }>;
+  if (inMon && market) {
+    let tx;
+    try { tx = market.list(item, amt, priceStr); } catch (e) { return toast(e instanceof Error ? e.message : String(e), true); }
+    call = () => tx;
+  } else {
+    const price = Number(priceStr);
+    if (!(price > 0) || !Number.isInteger(price)) return toast("Enter a whole gold price above 0", true);
+    call = () => world.createOffer(item, amt, price);
+  }
+  act("List", call, refreshHud).then((ok) => {
     if (!ok) return;
-    toast("Listed on the world market");
+    toast(inMon ? "Listed for MON on the World Market" : "Listed on the world market");
     sfx.coin();
     refreshWorld();
   });
