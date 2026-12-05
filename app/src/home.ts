@@ -1,10 +1,13 @@
 // Home: the games, plus the live state of the one world they share. No backend.
 // Numbers come from contract views (always exact). Events only feed the recent-activity list,
 // because the public RPC lets us backfill just the last ~3000 blocks.
-import { CONFIG, readOnlyWorld, short } from "./common";
+import { privateKeyToAccount } from "viem/accounts";
+import { burnerKey, CONFIG, readOnlyWorld, short } from "./common";
 import { ITEM_NAMES, Item, RULES } from "../../sdk/world";
 
 const world = readOnlyWorld();
+// Regions and boss are per player now: show the world of this browser's player.
+const me = privateKeyToAccount(burnerKey()).address;
 const $ = (id: string) => document.getElementById(id)!;
 $("contract").textContent = `WorldCore ${short(CONFIG.address)} · ${world.chain.name}`;
 
@@ -20,11 +23,11 @@ function regionRow(i: number, v: number) {
 }
 
 async function refreshState() {
-  const [regions, boss, gold] = await Promise.all([world.read.regions(), world.read.boss(), world.read.goldLeftToday()]).catch(
+  const [regions, boss, gold] = await Promise.all([world.read.regions(me), world.read.boss(me), world.read.goldLeftToday()]).catch(
     () => [null, null, null] as const,
   );
   if (!regions || !boss) return;
-  $("boss-title").textContent = `World boss · epoch ${boss.epoch}`;
+  $("boss-title").textContent = `Your boss · epoch ${boss.epoch}`;
   $("hpbar").style.width = `${(boss.hp / boss.maxHp) * 100}%`;
   $("hp").textContent = `${boss.hp} / ${boss.maxHp} HP`;
   $("g-td").textContent = `Boss: ${boss.hp} / ${boss.maxHp} HP`;

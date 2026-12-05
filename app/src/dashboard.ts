@@ -1,9 +1,12 @@
 // World Dashboard: no backend. Everything is rebuilt from WorldCore events and views.
 // The "app" column is inferred from the action type, since the contract does not know which UI sent a tx.
-import { CONFIG, readOnlyWorld, short } from "./common";
+import { privateKeyToAccount } from "viem/accounts";
+import { burnerKey, CONFIG, readOnlyWorld, short } from "./common";
 import { ITEM_NAMES, RULES } from "../../sdk/world";
 
 const world = readOnlyWorld();
+// Regions and boss are per player now: show the world of this browser's player.
+const me = privateKeyToAccount(burnerKey()).address;
 const $ = (id: string) => document.getElementById(id)!;
 $("contract").textContent = `WorldCore ${short(CONFIG.address)} · ${world.chain.name}`;
 
@@ -101,14 +104,14 @@ function esc(t: string) {
 refreshGames();
 
 async function refreshState() {
-  const [regions, boss, gold] = await Promise.all([world.read.regions(), world.read.boss(), world.read.goldLeftToday()]).catch(
+  const [regions, boss, gold] = await Promise.all([world.read.regions(me), world.read.boss(me), world.read.goldLeftToday()]).catch(
     () => [null, null, null] as const,
   );
   if (!regions || !boss) return;
   $("regions").innerHTML = regions
     .map((v, i) => `<div class="row" style="margin:4px 0"><span style="width:110px">${i < 4 ? "⛓ Iron" : "🪵 Wood"} #${i}</span><div class="bar" style="flex:1"><i style="width:${(v / RULES.REGION_MAX_RESERVE) * 100}%"></i></div><span class="dim" style="width:60px;text-align:right">${v}</span></div>`)
     .join("");
-  $("boss-title").textContent = `Boss · epoch ${boss.epoch}`;
+  $("boss-title").textContent = `Your boss · epoch ${boss.epoch}`;
   ($("hpbar") as HTMLElement).style.width = `${(boss.hp / boss.maxHp) * 100}%`;
   $("hp").textContent = `${boss.hp} / ${boss.maxHp} HP`;
   if (gold) $("s-gold").textContent = `${gold.reward} reward · ${gold.starter} starter`;

@@ -36,9 +36,12 @@ describe("WorldCore.gatherBatch", () => {
     expect(await world.read.balanceOf([A, IRON])).to.equal(15n);
     expect(await world.read.balanceOf([B, IRON])).to.equal(15n);
     expect(await world.read.energyOf([A])).to.equal(await world.read.energyOf([B]));
-    const r = await world.read.regionReserves();
-    expect(r[0]).to.equal(285n);
-    expect(r[1]).to.equal(285n);
+    // every player has their own regions: A mined only A's region 0, B only B's region 1
+    const [ra, rb] = [await world.read.regionReserves([A]), await world.read.regionReserves([B])];
+    expect(ra[0]).to.equal(285n);
+    expect(ra[1]).to.equal(300n);
+    expect(rb[0]).to.equal(300n);
+    expect(rb[1]).to.equal(285n);
   });
 
   it("emits one Gathered event with the total", async () => {
@@ -74,19 +77,24 @@ describe("WorldCore.gatherBatch", () => {
 
   it("stops when the region runs dry and charges energy only for gathers done", async () => {
     const { world, wallets, players } = await loadFixture(deploy);
-    // 4 x 60 + 45 = 285 of 300, then a batch of 20 finds only 15 (5 gathers).
-    await oneBlock(async () => {
-      for (let i = 0; i < 4; i++) await players[i].write.gatherBatch([0n, 20n]);
-      await players[4].write.gatherBatch([0n, 15n]);
-      await players[5].write.gatherBatch([0n, 20n]);
-    });
-    const p5 = wallets[5].account.address;
-    expect(await world.read.balanceOf([p5, IRON])).to.equal(15n);
-    expect(await world.read.energyOf([p5])).to.equal(15n);
-    expect((await world.read.regionReserves())[0]).to.equal(0n);
+    const p = players[0], me = wallets[0].account.address;
+    // Drain your own region 0: a round spends 20 energy (-60 iron) while the 100 s wait regrows +50.
+    let got = 60n;
+    while (got === 60n) {
+      await time.increase(100);
+      const before = await world.read.balanceOf([me, IRON]);
+      await p.write.gatherBatch([0n, 20n]);
+      got = (await world.read.balanceOf([me, IRON])) - before;
+    }
+    // The last batch found less than 60: it stopped early and charged only the gathers it ran.
+    expect(got < 60n).to.equal(true);
+    expect(await world.read.energyOf([me])).to.equal(20n - (got + 2n) / 3n);
+    expect((await world.read.regionReserves([me]))[0]).to.equal(0n);
     // Empty at the start of the call: revert (next block 1 s later = no regen tick yet).
     await time.setNextBlockTimestamp((await time.latest()) + 1);
-    await expect(players[6].write.gatherBatch([0n, 3n])).to.be.rejectedWith("RegionDepleted");
+    await expect(p.write.gatherBatch([0n, 1n])).to.be.rejectedWith("RegionDepleted");
+    // Another player's region 0 is untouched.
+    expect((await world.read.regionReserves([wallets[1].account.address]))[0]).to.equal(300n);
   });
 
   it("needs energy for the whole batch; zero times and bad regions revert", async () => {
