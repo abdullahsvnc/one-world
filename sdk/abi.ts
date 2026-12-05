@@ -1216,6 +1216,30 @@ export const worldAbi = [
     "inputs": [
       {
         "internalType": "uint256",
+        "name": "region",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "times",
+        "type": "uint256"
+      }
+    ],
+    "name": "gatherBatch",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "total",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
         "name": "id",
         "type": "uint256"
       }
@@ -1377,7 +1401,7 @@ export const worldAbi = [
     "inputs": [
       {
         "internalType": "address",
-        "name": "",
+        "name": "player",
         "type": "address"
       }
     ],
@@ -1456,7 +1480,7 @@ export const worldAbi = [
     "inputs": [
       {
         "internalType": "address",
-        "name": "",
+        "name": "player",
         "type": "address"
       }
     ],

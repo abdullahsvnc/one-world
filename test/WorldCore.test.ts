@@ -271,7 +271,7 @@ describe("WorldCore", () => {
     expect(JSON.parse(u.slice("data:application/json;utf8,".length)).name).to.equal("Iron");
     await expect(world.read.uri([99n])).to.be.rejectedWith("BadItem");
     expect(await world.read.supportsInterface(["0xd9b67a26"])).to.equal(true); // ERC-1155
-    expect(await world.read.VERSION()).to.equal("2.0.0");
+    expect(await world.read.VERSION()).to.equal("2.1.0");
   });
 });
 

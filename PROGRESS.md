@@ -45,6 +45,15 @@
 - Default prices: iron/wood 1, sword 16 (sim). 
 - NOT DONE: per-function gas limits (needs testnet measurement after deploy; Monad cold access costs differ from Hardhat), fallback RPC in SDK, BountyBoard UI (none; contract + tests only).
 
+## DONE: gas optimization + redeploy (2026-12-05, WorldCore v2.1.0)
+- Contract: `gatherBatch(region, times)` (gather = batch of 1; IWorldCore additive, so interfaceId changed). Player state packed in one slot (`struct Player {energy,lastTs,pickaxeWear,joined}`); views joined()/pickaxeWear()/energyOf() kept. Loop moved to `_runGather` (stack too deep; no viaIR so verification stays simple).
+- Tests: 37 pass (32 old + 5 in test/GatherBatch.test.ts: batch == singles in one block, one event, pickaxe breaks mid-batch, partial reserve, energy/zero/region reverts).
+- Gas local (scripts/measure-gas.ts, old -> new): first gather 178k -> 157k, gather w/ pickaxe 72k -> 48k, buy(first) 148k -> 126k, craft/createOffer/attackBoss +0.3k. 5 single gathers 243k vs gatherBatch x5 48k, x10 50k.
+- Gas TESTNET (scripts/measure-gas-testnet.ts, estimate == used): first gather 177k (was 205k), gather 73k (was 80-89k), gatherBatch x5 75k, x10 86k, craft 95k, attackBoss 122k. => 5 clicks ~0.0077 MON instead of ~0.04 MON.
+- SDK `gather(region, times=1)` -> gatherBatch when times>1. Mine It (app/src/mine.ts) collects clicks per region, flushes after 1.5 s idle or when energy is used up; flushes run one at a time and clamp to on-chain energy.
+- Browser e2e on testnet: 5 clicks on region 0 -> ONE Gathered event (15 iron), energy 20 -> 15, +40 starter gold.
+- New script: scripts/verify-monadscan.ts (devnads /v1/verify, reads deployments/monadTestnet.json). Sourcify: `npx hardhat verify --network monadTestnet <addr> [world]`.
+
 ## Hosting (in progress)
 - Decision: Vercel for app + gas drip as Vercel function api/drip.ts (same origin /api/drip) instead of laptop+tunnel (no tunnel tool installed, quick-tunnel URL changes per run, laptop dependency). vercel.json: npm ci, npm run build, output app/dist. app/.env.production: VITE_FUNDER_URL=/api.
 - Drip rule (stateless): send FUNDER_DRIP_MON (0.5) only if balance < FUNDER_REFILL_BELOW_MON (0.1); client asks when < 0.05 MON. Nonce-collision retry x3. Drain by many fresh wallets possible (testnet MON only). Tested locally via harness: 405/400/200 OK.
@@ -52,9 +61,10 @@
 - Funder balance 3.47 MON (~6 drips). devnads faucet flagged "suspicious activity" after 3 rapid requests: get more MON from organizers / faucet.monad.xyz.
 
 ## TESTNET DEPLOYMENT (live, verified)
-- WorldCore 0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14 (block 85502917), BountyBoard 0xeab8e0496b34f0d44b2276a754e4ae7d6c1ea12b. Verified exact on MonadVision (Sourcify) AND Monadscan (via devnads /v1/verify). deployments/monadTestnet.json, app/.env.production.
+- v2.1.0: WorldCore 0x291485b3920a935487622d49c8d008b078b504e4 (block 85508743), BountyBoard 0xa70e23d208a37c9df06b5899439240971881e4a4. Verified on MonadVision (Sourcify full match) AND Monadscan (devnads). deployments/monadTestnet.json, app/.env.production updated.
+- Old v2.0.0 world 0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14 is abandoned (still on chain, nothing points to it).
 - Games NOT registered yet (registry is permanent; waiting for a public APP_URL): `APP_URL=... npx hardhat run scripts/register-games.ts --network monadTestnet`.
-- Real testnet gas: first gather 205k, gather 80-89k, craft 95k, attackBoss 121k, createOffer 151k; estimate == used, so SDK uses estimate as exact limit (no buffer). ~0.01 MON/action. Drip now 0.5 MON.
+- Deploy cost: WorldCore 3.18M gas + BountyBoard 0.85M gas = ~0.41 MON. Deployer now ~0.04 MON: top it up (e.g. from the funder) before the pre-demo fresh redeploy.
 - Monad quirks hit: (1) hardhat-viem sendDeploymentTransaction fails (getTransaction null while pending) -> deploy.ts uses raw deploy + receipt; WORLD_ADDRESS env reuses an existing world. (2) Public RPCs (testnet-rpc.monad.xyz, monadinfra) returned 429 to our IP quickly; Ankr OK. SDK + funder now use viem fallback [ankr, monad, monadinfra] and multicall batching for reads. (3) funder bug fixed: failed send no longer marks address as served.
 - Browser e2e ON TESTNET passed: drip 0.5 MON -> 12 iron + 3 wood -> sword -> boss 5475->5450 (+16 gold) -> dashboard correct.
 - OPEN: hosting (app + funder need public URLs for phones/QR); funder MON budget (~15 MON for 30 players; funder has ~0.5 MON now).

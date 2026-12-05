@@ -155,7 +155,9 @@ export function createWorld(cfg: WorldConfig) {
     player,
     publicClient: pub,
     read,
-    gather: (region: number) => send("gather", [BigInt(region)]),
+    /** `times` > 1 sends one gatherBatch tx: ~same gas as a single gather, so batch your clicks. */
+    gather: (region: number, times = 1) =>
+      times > 1 ? send("gatherBatch", [BigInt(region), BigInt(times)]) : send("gather", [BigInt(region)]),
     craft: (item: number, times = 1) => send("craft", [BigInt(item), BigInt(times)]),
     createOffer: (item: number, amount: number, pricePerUnit: number) =>
       send("createOffer", [BigInt(item), BigInt(amount), BigInt(pricePerUnit)]),

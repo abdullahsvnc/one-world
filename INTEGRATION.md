@@ -10,8 +10,8 @@ Any game, bot or contract can use it. You need no permission, no API key and no 
 | Optional TS SDK | [`sdk/world.ts`](sdk/world.ts) (thin viem wrapper, holds no privilege) |
 | Rule values | [`sdk/rules.ts`](sdk/rules.ts) (checked against the contract by a test) |
 | Network | Monad testnet, chainId `10143`, RPC `https://testnet-rpc.monad.xyz` |
-| WorldCore | `0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14` ([MonadVision](https://testnet.monadvision.com/address/0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14), [Monadscan](https://testnet.monadscan.com/address/0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14), source verified) |
-| BountyBoard | `0xeab8e0496b34f0d44b2276a754e4ae7d6c1ea12b` (example, verified) |
+| WorldCore | `0x291485b3920a935487622d49c8d008b078b504e4` ([MonadVision](https://testnet.monadvision.com/address/0x291485b3920a935487622d49c8d008b078b504e4), [Monadscan](https://testnet.monadscan.com/address/0x291485b3920a935487622d49c8d008b078b504e4), source verified) |
+| BountyBoard | `0xa70e23d208a37c9df06b5899439240971881e4a4` (example, verified) |
 
 ## 1. What the world gives you
 
@@ -26,6 +26,7 @@ Any game, bot or contract can use it. You need no permission, no API key and no 
   | 4 | PICKAXE |
 
 - **Production:** `gather(region)`. Regions 0–3 give iron, regions 4–7 give wood. Every gather costs energy and draws from a shared region reserve.
+  - `gatherBatch(region, times)` does `times` gathers in one transaction for almost the gas of one. Collect your player's clicks and send them together.
 - **Crafting:** `craft(item, times)` with fixed recipes. The inputs are burned.
 - **Market:** escrowed fixed-price offers.
   - `createOffer`, `buy` and `cancelOffer`.
@@ -107,13 +108,13 @@ These values came from a scripted simulation (`research/`) and were not tested w
   - Burns go to `0x0`.
   - Market escrow goes to the WorldCore address.
 
-Read logs in ranges of **100 blocks or less** (deploy block `85502917`). The testnet `eth_getLogs` limit is not documented, and 100 is the mainnet public RPC default.
+Read logs in ranges of **100 blocks or less** (deploy block `85508743`). The testnet `eth_getLogs` limit is not documented, and 100 is the mainnet public RPC default.
 
 ## 6. Monad notes
 
 | Topic | Note | Status |
 |---|---|---|
-| Gas | Monad charges the **gas limit**, not the gas used. Use `estimateGas` as the exact limit (testnet: estimate == used). ~80–205k gas per action, ~0.01 MON at ~102 gwei. | Verified (docs + measured) |
+| Gas | Monad charges the **gas limit**, not the gas used. Use `estimateGas` as the exact limit (testnet: estimate == used). Measured on testnet (v2.1): first gather 177k, gather 73k, `gatherBatch` x5 75k, x10 86k, craft 95k, attackBoss 122k. ~0.008–0.018 MON per tx at ~102 gwei. **Batch clicks: you pay per transaction, not per click.** | Verified (docs + measured) |
 | Blocks | ~300 ms; finalized after 2 blocks | Verified in Monad docs |
 | Public RPC | 20 requests/s | Verified; per-IP behaviour not verified |
 | Fallback RPCs | `https://rpc.ankr.com/monad_testnet` (300 req / 10 s), `https://rpc-testnet.monadinfra.com`. The public RPCs returned 429 to us quickly; batch reads with Multicall3 (`0xcA11bde05977b3631167028862bE2a173976CA11`). | Measured 2026-12-05 |

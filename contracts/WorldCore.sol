@@ -14,7 +14,7 @@ import {IWorldCore, Items} from "./IWorldCore.sol";
 /// @dev All world-internal moves use ERC1155._update directly: no receiver callbacks, so the core
 ///      has no reentrancy surface. Only the standard public transfer functions call receivers.
 contract WorldCore is ERC1155, IWorldCore {
-    string public constant VERSION = "2.0.0";
+    string public constant VERSION = "2.1.0";
     string public constant name = "One World";
     string public constant symbol = "WORLD";
 
@@ -65,9 +65,13 @@ contract WorldCore is ERC1155, IWorldCore {
     // ------------------------------------------------------------------
     // State
     // ------------------------------------------------------------------
-    struct Energy {
-        uint64 amount;
-        uint64 lastTs;
+    /// @dev All per-player state in ONE storage slot: one read + one write per action.
+    ///      (Monad bills the gas limit, so every saved slot access is saved MON.)
+    struct Player {
+        uint64 energy;
+        uint64 lastTs; // energy regen clock
+        uint32 pickaxeWear;
+        bool joined;
     }
 
     struct Region {
@@ -75,9 +79,7 @@ contract WorldCore is ERC1155, IWorldCore {
         uint64 lastTs;
     }
 
-    mapping(address => Energy) internal _energy;
-    mapping(address => uint256) public pickaxeWear;
-    mapping(address => bool) public joined;
+    mapping(address => Player) internal _players;
 
     Region[REGION_COUNT] internal _regions;
 
@@ -111,34 +113,75 @@ contract WorldCore is ERC1155, IWorldCore {
     /// @notice Gather from a region. Regions 0-3 give IRON, 4-7 give WOOD.
     ///         A pickaxe doubles iron yield and wears out after PICKAXE_DURABILITY uses.
     function gather(uint256 region) external returns (uint256 amount) {
+        return gatherBatch(region, 1);
+    }
+
+    /// @notice `times` gathers in one transaction: same result as `times` single gathers in a row
+    ///         (same block), but one region write, one player write, one mint and one event.
+    ///         Needs `times` energy. If the region runs dry part-way, it stops and spends energy
+    ///         only for the gathers that ran. Reverts RegionDepleted only if the region is empty at the start.
+    function gatherBatch(uint256 region, uint256 times) public returns (uint256 total) {
         if (region >= REGION_COUNT) revert BadRegion();
-        _autoJoin();
-        _spendEnergy(msg.sender, GATHER_ENERGY);
+        if (times == 0) revert BadAmount();
+        Player memory p = _autoJoin();
+        (uint256 energy, uint64 energyTs) = _currentEnergy(p);
+        if (energy < times * GATHER_ENERGY) revert NotEnoughEnergy(energy, times * GATHER_ENERGY);
 
         uint256 item = region < IRON_REGIONS ? IRON : WOOD;
-        bool usePickaxe = item == IRON && balanceOf(msg.sender, PICKAXE) > 0;
-        amount = usePickaxe ? PICKAXE_YIELD : BASE_YIELD;
+        uint256 picks = item == IRON ? balanceOf(msg.sender, PICKAXE) : 0;
+        GatherRun memory g = _runGather(_regions[region], times, picks, p.pickaxeWear);
 
-        Region storage r = _regions[region];
-        (uint256 reserve, uint64 ts) = _regionState(r);
-        if (reserve == 0) revert RegionDepleted();
-        if (amount > reserve) amount = reserve;
-        r.reserve = uint128(reserve - amount);
-        r.lastTs = ts;
+        p.energy = uint64(energy - g.done * GATHER_ENERGY);
+        p.lastTs = energyTs;
+        p.pickaxeWear = uint32(g.wear);
+        _players[msg.sender] = p;
 
-        if (usePickaxe) {
-            uint256 wear = pickaxeWear[msg.sender] + 1;
-            if (wear >= PICKAXE_DURABILITY) {
-                _burn1(msg.sender, PICKAXE, 1);
-                pickaxeWear[msg.sender] = 0;
+        if (g.broken > 0) {
+            _burn1(msg.sender, PICKAXE, g.broken);
+            for (uint256 i = 0; i < g.broken; i++) {
                 emit ToolBroken(msg.sender, PICKAXE);
-            } else {
-                pickaxeWear[msg.sender] = wear;
             }
         }
+        total = g.total;
+        _mint1(msg.sender, item, total);
+        emit Gathered(msg.sender, region, item, total, g.usedPickaxe);
+    }
 
-        _mint1(msg.sender, item, amount);
-        emit Gathered(msg.sender, region, item, amount, usePickaxe);
+    struct GatherRun {
+        uint256 total;
+        uint256 done;
+        uint256 wear;
+        uint256 broken;
+        bool usedPickaxe;
+    }
+
+    /// @dev Runs up to `times` gathers on one region in memory, then writes the region once.
+    ///      `picks` = pickaxes held (0 for wood regions). times <= ENERGY_CAP, so the loop is bounded.
+    function _runGather(Region storage r, uint256 times, uint256 picks, uint256 wear)
+        private
+        returns (GatherRun memory g)
+    {
+        (uint256 reserve, uint64 ts) = _regionState(r);
+        if (reserve == 0) revert RegionDepleted();
+        g.wear = wear;
+        while (g.done < times && reserve > 0) {
+            uint256 y = BASE_YIELD;
+            if (picks > 0) {
+                y = PICKAXE_YIELD;
+                g.usedPickaxe = true;
+                if (++g.wear >= PICKAXE_DURABILITY) {
+                    g.wear = 0;
+                    picks--;
+                    g.broken++;
+                }
+            }
+            if (y > reserve) y = reserve;
+            reserve -= y;
+            g.total += y;
+            g.done++;
+        }
+        r.reserve = uint128(reserve);
+        r.lastTs = ts;
     }
 
     // ==================================================================
@@ -267,8 +310,17 @@ contract WorldCore is ERC1155, IWorldCore {
     }
 
     function energyOf(address player) public view returns (uint256 e) {
-        if (!joined[player]) return ENERGY_CAP;
-        (e,) = _currentEnergy(player);
+        Player memory p = _players[player];
+        if (!p.joined) return ENERGY_CAP;
+        (e,) = _currentEnergy(p);
+    }
+
+    function pickaxeWear(address player) external view returns (uint256) {
+        return _players[player].pickaxeWear;
+    }
+
+    function joined(address player) external view returns (bool) {
+        return _players[player].joined;
     }
 
     function regionReserves() external view returns (uint256[REGION_COUNT] memory out) {
@@ -323,10 +375,12 @@ contract WorldCore is ERC1155, IWorldCore {
         revert BadItem();
     }
 
-    function _autoJoin() internal {
-        if (joined[msg.sender]) return;
-        joined[msg.sender] = true;
-        _energy[msg.sender] = Energy(uint64(ENERGY_CAP), uint64(block.timestamp));
+    /// @dev Returns the caller's (possibly new) player record, read with a single SLOAD.
+    function _autoJoin() internal returns (Player memory p) {
+        p = _players[msg.sender];
+        if (p.joined) return p;
+        p = Player(uint64(ENERGY_CAP), uint64(block.timestamp), 0, true);
+        _players[msg.sender] = p;
         _rollDay();
         uint256 left = STARTER_DAILY_CAP - starterEmittedToday;
         uint256 g = STARTER_GOLD < left ? STARTER_GOLD : left;
@@ -385,23 +439,16 @@ contract WorldCore is ERC1155, IWorldCore {
         _update(from, to, ids, values);
     }
 
-    function _currentEnergy(address p) internal view returns (uint256 e, uint64 ts) {
-        Energy memory en = _energy[p];
-        uint256 gained = (block.timestamp - en.lastTs) / ENERGY_REGEN_SECONDS;
-        e = en.amount + gained;
+    function _currentEnergy(Player memory p) internal view returns (uint256 e, uint64 ts) {
+        uint256 gained = (block.timestamp - p.lastTs) / ENERGY_REGEN_SECONDS;
+        e = p.energy + gained;
         if (e >= ENERGY_CAP) {
             e = ENERGY_CAP;
             ts = uint64(block.timestamp);
         } else {
             // keep the partial regen tick instead of throwing it away
-            ts = uint64(en.lastTs + gained * ENERGY_REGEN_SECONDS);
+            ts = uint64(p.lastTs + gained * ENERGY_REGEN_SECONDS);
         }
-    }
-
-    function _spendEnergy(address p, uint256 cost) internal {
-        (uint256 e, uint64 ts) = _currentEnergy(p);
-        if (e < cost) revert NotEnoughEnergy(e, cost);
-        _energy[p] = Energy(uint64(e - cost), ts);
     }
 
     /// @dev Same partial-tick rule as energy: time that has not yet produced a unit is kept.

@@ -11,7 +11,7 @@ npx hardhat node                 # terminal 1: yerel zincir (açık kalsın)
 npm run deploy:local             # terminal 2: WorldCore + BountyBoard deploy, app/.env.local yazılır
 npm run funder -- --local        # terminal 3: burner cüzdanlara gas dağıtıcı (:8787)
 npm run dev                      # terminal 4: oyunlar http://localhost:5173
-npm test                         # 32 test geçmeli
+npm test                         # 37 test geçmeli
 npm run lumberjack -- --local    # isteğe bağlı: 4. uygulama (ABI-only bot)
 ```
 
@@ -35,7 +35,7 @@ npm run lumberjack -- --local    # isteğe bağlı: 4. uygulama (ABI-only bot)
 - `contracts/IWorldCore.sol`: oyunların bağlandığı arayüz. Değişiklik gerekiyorsa çekirdeğe yazın, kendiniz değiştirmeyin.
 - `sdk/world.ts`: `createWorld()` ve şu fonksiyonlar:
   - **Okuma:** `read.inventory`, `read.energy`, `read.regions`, `read.boss`, `read.goldLeftToday`, `read.openOffers`, `read.games`
-  - **Yazma:** `gather`, `craft`, `createOffer`, `buy`, `cancelOffer`, `attackBoss`, `registerGame`, `transfer`
+  - **Yazma:** `gather(region, times)`, `craft`, `createOffer`, `buy`, `cancelOffer`, `attackBoss`, `registerGame`, `transfer`
   - **Olay takibi:** `watchEvents`
 - `sdk/rules.ts`: oyun kurallarındaki sayılar. Arayüzde sayı yazmayın, `RULES` kullanın. Bir test bu dosyayı kontratla karşılaştırır.
 - `app/src/common.ts`: `playerWorld()`, `readOnlyWorld()`, `ensureGas()`, `act()`, `mountHud()`, `toast()`.
@@ -67,7 +67,7 @@ npm run lumberjack -- --local    # isteğe bağlı: 4. uygulama (ABI-only bot)
 | Zaman | Ne |
 |---|---|
 | Şimdi | Arayüz ve ABI donmuş. Yerelde çalışmaya başlayın. |
-| ✅ yapıldı | Monad testnet deploy. WorldCore `0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14`, BountyBoard `0xeab8e0496b34f0d44b2276a754e4ae7d6c1ea12b` (iki explorer'da doğrulandı). Testnet'e bağlanmak için `app/.env.local` dosyasını silin; `app/.env.production` değerlerini `.env.local`'e kopyalayın. |
+| ✅ yapıldı | Monad testnet deploy (v2.1, `gatherBatch` ile). WorldCore `0x291485b3920a935487622d49c8d008b078b504e4`, BountyBoard `0xa70e23d208a37c9df06b5899439240971881e4a4` (iki explorer'da doğrulandı). Testnet'e bağlanmak için `app/.env.local` dosyasını silin; `app/.env.production` değerlerini `.env.local`'e kopyalayın. |
 | ~2:45 | Demo provası: dashboard + 3 oyun + bot + hileli kopya. |
 
 ## 8. Henüz kesin olmayanlar (AI'lar bunlara bağlı kalmasın)
@@ -75,5 +75,5 @@ npm run lumberjack -- --local    # isteğe bağlı: 4. uygulama (ABI-only bot)
 - Ekonomi sayıları (`sdk/rules.ts`) script'li oyuncu simülasyonundan geliyor, insanlarla denenmedi. Deploy öncesi değişebilir.
 - Monad testnet `eth_getLogs` blok aralığı limiti belgelenmemiş. SDK 100 bloklu parçalar kullanıyor.
 - Herkese açık RPC limiti 20 istek/sn. IP başına mı bilinmiyor. Kalabalık demoda yedek RPC gerekebilir.
-- Fonksiyon başına gas limiti henüz ayarlı değil (Monad, kullanılan gas'ı değil gas limitini ücretlendiriyor).
+- Gas: Monad gas limitini ücretlendirir. SDK tahmini tam limit olarak kullanır (testnet'te tahmin == kullanılan). Ücret işlem başınadır: tıklamaları birleştirin (`world.gather(region, n)` tek işlem, Mine It örneği `app/src/mine.ts`).
 - Sybil (çok cüzdanlı bot) riski zincirde sadece sınırlanıyor, çözülmüyor.

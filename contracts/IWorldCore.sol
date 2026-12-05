@@ -51,6 +51,8 @@ interface IWorldCore {
 
     // actions (msg.sender is always the player; no one can act for someone else)
     function gather(uint256 region) external returns (uint256 amount);
+    /// @notice `times` gathers in one tx (needs `times` energy). Stops early if the region runs dry.
+    function gatherBatch(uint256 region, uint256 times) external returns (uint256 total);
     function craft(uint256 item, uint256 times) external;
     function createOffer(uint256 item, uint256 amount, uint256 pricePerUnit) external returns (uint256 id);
     function buy(uint256 id, uint256 amount) external;

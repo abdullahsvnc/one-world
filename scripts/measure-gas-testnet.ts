@@ -1,5 +1,5 @@
 // Measures estimate vs. used gas for each action on Monad testnet (Monad bills the gas LIMIT).
-//   npx tsx scripts/measure-gas-testnet.ts      (uses DEPLOYER_PRIVATE_KEY from .env, spends ~0.1 MON)
+//   npx tsx scripts/measure-gas-testnet.ts      (uses DEPLOYER_PRIVATE_KEY from .env, spends ~0.07 MON)
 import "dotenv/config";
 import fs from "fs";
 import { createPublicClient, createWalletClient, fallback, formatEther, http, type Address, type Hex } from "viem";
@@ -25,13 +25,11 @@ async function main() {
   const before = await pub.getBalance({ address: account.address });
   await step("gather (first, joins)", "gather", [0n]);
   await step("gather (repeat)", "gather", [0n]);
-  await step("gather iron r1", "gather", [1n]);
-  await step("gather iron r2", "gather", [2n]);
-  await step("gather wood", "gather", [4n]);
+  await step("gatherBatch iron x5", "gatherBatch", [1n, 5n]);
+  await step("gatherBatch wood x10", "gatherBatch", [4n, 10n]);
   await step("craft sword", "craft", [3n, 1n]);
   await step("attackBoss 1", "attackBoss", [1n]);
-  await step("createOffer wood", "createOffer", [2n, 1n, 1n]);
   const after = await pub.getBalance({ address: account.address });
-  console.log("spent", formatEther(before - after), "MON for 8 txs");
+  console.log("spent", formatEther(before - after), "MON for 6 txs");
 }
 main().catch((e) => { console.error(e.shortMessage ?? e); process.exit(1); });
