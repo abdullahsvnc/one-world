@@ -81,7 +81,18 @@ contract WorldCore is ERC1155, IWorldCore {
 
     mapping(address => Player) internal _players;
 
-    Region[REGION_COUNT] internal _regions;
+    /// @dev Every player has their OWN regions and boss: one player's play never empties another's world.
+    ///      Only items (ERC1155 balances) are shared between games. A zero struct means "never touched":
+    ///      regions read as full (lastTs = 0 regrows them to max) and the boss as a fresh epoch-1 boss.
+    mapping(address => Region[REGION_COUNT]) internal _regions;
+
+    struct Boss {
+        uint64 epoch; // 0 = untouched, read as epoch 1 at BOSS_BASE_HP
+        uint96 hp;
+        uint96 maxHp;
+    }
+
+    mapping(address => Boss) internal _bosses;
 
     mapping(uint256 => Offer) public offers;
     uint256 public nextOfferId;
@@ -90,21 +101,11 @@ contract WorldCore is ERC1155, IWorldCore {
     uint256 public starterEmittedToday;
     uint256 public rewardEmittedToday;
 
-    uint256 public bossEpoch;
-    uint256 public bossHp;
-    uint256 public bossMaxHp;
     mapping(uint256 => mapping(address => uint256)) public damageDealt; // epoch => player => damage
 
     Game[] internal _games;
 
-    constructor() ERC1155("") {
-        for (uint256 i = 0; i < REGION_COUNT; i++) {
-            _regions[i] = Region(uint128(REGION_MAX_RESERVE), uint64(block.timestamp));
-        }
-        bossEpoch = 1;
-        bossMaxHp = BOSS_BASE_HP;
-        bossHp = BOSS_BASE_HP;
-    }
+    constructor() ERC1155("") {}
 
     // ==================================================================
     // Production: anyone, any app, same rules
@@ -129,7 +130,7 @@ contract WorldCore is ERC1155, IWorldCore {
 
         uint256 item = region < IRON_REGIONS ? IRON : WOOD;
         uint256 picks = item == IRON ? balanceOf(msg.sender, PICKAXE) : 0;
-        GatherRun memory g = _runGather(_regions[region], times, picks, p.pickaxeWear);
+        GatherRun memory g = _runGather(_regions[msg.sender][region], times, picks, p.pickaxeWear);
 
         p.energy = uint64(energy - g.done * GATHER_ENERGY);
         p.lastTs = energyTs;
@@ -247,35 +248,35 @@ contract WorldCore is ERC1155, IWorldCore {
     // Sink + gold source: the world boss (The Great Forge event)
     // ==================================================================
 
-    /// @notice Spend swords against the shared boss. Damage is deterministic.
+    /// @notice Spend swords against YOUR boss. Damage is deterministic.
     ///         Reward comes from the capped daily reward budget, never from thin air.
-    ///         Defeating the boss refills every region: battle affects miners.
+    ///         Defeating your boss refills every one of your regions: battle affects your mining.
     function attackBoss(uint256 swords) external returns (uint256 damage, uint256 reward) {
         if (swords == 0 || swords > type(uint128).max) revert BadAmount();
         _autoJoin();
         _burn1(msg.sender, SWORD, swords);
 
-        uint256 hp = bossHp;
+        Boss memory b = _bossOf(msg.sender);
+        uint256 hp = b.hp;
         damage = swords * SWORD_DAMAGE;
         if (damage > hp) damage = hp;
         hp -= damage;
 
-        uint256 epoch = bossEpoch;
+        uint256 epoch = b.epoch;
         damageDealt[epoch][msg.sender] += damage;
         reward = _emitReward(msg.sender, swords * BOSS_REWARD_PER_SWORD);
         emit BossAttacked(epoch, msg.sender, damage, hp, reward);
 
         if (hp == 0) {
-            uint256 nextMax = (bossMaxHp * 3) / 2;
+            uint256 nextMax = (uint256(b.maxHp) * 3) / 2;
             emit BossDefeated(epoch, msg.sender, nextMax);
-            bossEpoch = epoch + 1;
-            bossMaxHp = nextMax;
-            bossHp = nextMax;
+            _bosses[msg.sender] = Boss(uint64(epoch + 1), uint96(nextMax), uint96(nextMax));
+            Region[REGION_COUNT] storage rs = _regions[msg.sender];
             for (uint256 i = 0; i < REGION_COUNT; i++) {
-                _regions[i] = Region(uint128(REGION_MAX_RESERVE), uint64(block.timestamp));
+                rs[i] = Region(uint128(REGION_MAX_RESERVE), uint64(block.timestamp));
             }
         } else {
-            bossHp = hp;
+            _bosses[msg.sender] = Boss(uint64(epoch), uint96(hp), b.maxHp);
         }
     }
 
@@ -323,10 +324,27 @@ contract WorldCore is ERC1155, IWorldCore {
         return _players[player].joined;
     }
 
-    function regionReserves() external view returns (uint256[REGION_COUNT] memory out) {
+    function regionReserves(address player) external view returns (uint256[REGION_COUNT] memory out) {
         for (uint256 i = 0; i < REGION_COUNT; i++) {
-            (out[i],) = _regionState(_regions[i]);
+            (out[i],) = _regionState(_regions[player][i]);
         }
+    }
+
+    function bossEpoch(address player) external view returns (uint256) {
+        return _bossOf(player).epoch;
+    }
+
+    function bossHp(address player) external view returns (uint256) {
+        return _bossOf(player).hp;
+    }
+
+    function bossMaxHp(address player) external view returns (uint256) {
+        return _bossOf(player).maxHp;
+    }
+
+    function _bossOf(address player) internal view returns (Boss memory b) {
+        b = _bosses[player];
+        if (b.epoch == 0) b = Boss(1, uint96(BOSS_BASE_HP), uint96(BOSS_BASE_HP));
     }
 
     function goldLeftToday() external view returns (uint256 starterLeft, uint256 rewardLeft) {

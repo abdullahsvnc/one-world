@@ -67,11 +67,11 @@ interface IWorldCore {
     function pickaxeWear(address player) external view returns (uint256);
     function joined(address player) external view returns (bool);
     function damageDealt(uint256 epoch, address player) external view returns (uint256);
-    function regionReserves() external view returns (uint256[8] memory);
+    function regionReserves(address player) external view returns (uint256[8] memory);
     function goldLeftToday() external view returns (uint256 starterLeft, uint256 rewardLeft);
-    function bossEpoch() external view returns (uint256);
-    function bossHp() external view returns (uint256);
-    function bossMaxHp() external view returns (uint256);
+    function bossEpoch(address player) external view returns (uint256);
+    function bossHp(address player) external view returns (uint256);
+    function bossMaxHp(address player) external view returns (uint256);
     function nextOfferId() external view returns (uint256);
     function getOffers(uint256 from, uint256 count) external view returns (uint256[] memory ids, Offer[] memory list);
     function gameCount() external view returns (uint256);

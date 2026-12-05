@@ -1021,7 +1021,13 @@ export const worldAbi = [
     "type": "function"
   },
   {
-    "inputs": [],
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "player",
+        "type": "address"
+      }
+    ],
     "name": "bossEpoch",
     "outputs": [
       {
@@ -1034,7 +1040,13 @@ export const worldAbi = [
     "type": "function"
   },
   {
-    "inputs": [],
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "player",
+        "type": "address"
+      }
+    ],
     "name": "bossHp",
     "outputs": [
       {
@@ -1047,7 +1059,13 @@ export const worldAbi = [
     "type": "function"
   },
   {
-    "inputs": [],
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "player",
+        "type": "address"
+      }
+    ],
     "name": "bossMaxHp",
     "outputs": [
       {
@@ -1520,7 +1538,13 @@ export const worldAbi = [
     "type": "function"
   },
   {
-    "inputs": [],
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "player",
+        "type": "address"
+      }
+    ],
     "name": "regionReserves",
     "outputs": [
       {

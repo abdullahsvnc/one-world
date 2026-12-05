@@ -102,15 +102,17 @@ export function createWorld(cfg: WorldConfig) {
     async pickaxeWear(who: Address = player!) {
       return Number(await pub.readContract({ ...base, functionName: "pickaxeWear", args: [who] }));
     },
-    async regions() {
-      const r = await pub.readContract({ ...base, functionName: "regionReserves" });
+    /** The player's OWN regions: every player has a private world; only items are shared. */
+    async regions(who: Address = player!) {
+      const r = await pub.readContract({ ...base, functionName: "regionReserves", args: [who] });
       return r.map(Number);
     },
-    async boss() {
+    /** The player's OWN boss. */
+    async boss(who: Address = player!) {
       const [epoch, hp, maxHp] = await Promise.all([
-        pub.readContract({ ...base, functionName: "bossEpoch" }),
-        pub.readContract({ ...base, functionName: "bossHp" }),
-        pub.readContract({ ...base, functionName: "bossMaxHp" }),
+        pub.readContract({ ...base, functionName: "bossEpoch", args: [who] }),
+        pub.readContract({ ...base, functionName: "bossHp", args: [who] }),
+        pub.readContract({ ...base, functionName: "bossMaxHp", args: [who] }),
       ]);
       return { epoch: Number(epoch), hp: Number(hp), maxHp: Number(maxHp) };
     },

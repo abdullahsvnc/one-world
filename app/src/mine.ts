@@ -191,24 +191,20 @@ async function refreshWorld() {
 refreshWorld();
 setInterval(refreshWorld, 2000);
 
-/* ───────── shared world events ───────── */
+/* ───────── your world's events (regions and boss belong to this player only) ───────── */
 
 const me = world.player!.toLowerCase();
 let bannerTimer: ReturnType<typeof setTimeout> | undefined;
 world.watchEvents((logs) => {
   for (const l of logs) {
-    if (l.eventName === "BossDefeated") {
+    if (l.eventName === "BossDefeated" && String(l.args.finisher).toLowerCase() === me) {
       scene.refill();
       sfx.fanfare();
       $("banner").classList.add("on");
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $("banner").classList.remove("on"), 3500);
-      toast("Regions refilled by fighters");
+      toast("You beat your boss: all your regions refilled");
       refreshWorld();
-    } else if (l.eventName === "Gathered" && String(l.args.player).toLowerCase() !== me) {
-      const r = Number(l.args.region);
-      scene.burst(r);
-      scene.float(r, `another miner +${l.args.amount}`, "other");
     } else if (l.eventName === "ToolBroken" && String(l.args.player).toLowerCase() === me) {
       toast("Your pickaxe broke. Smiths make new ones in Forge It.", true);
     }
@@ -247,9 +243,10 @@ $("sell").onclick = () => {
 const rules = [
   `Each swing costs 1 ⚡. Stamina refills +1 every ${RULES.ENERGY_REGEN_SECONDS}s, up to ${RULES.ENERGY_CAP}.`,
   `A swing gives ${RULES.BASE_YIELD}. A pickaxe makes it ${RULES.PICKAXE_YIELD} on iron hills, for ${RULES.PICKAXE_DURABILITY} swings.`,
-  `Each region holds ${RULES.REGION_MAX_RESERVE} and regrows 1 every ${RULES.REGION_REGEN_SECONDS}s. Other miners share it.`,
+  `This island is yours alone. Each region holds ${RULES.REGION_MAX_RESERVE} and regrows 1 every ${RULES.REGION_REGEN_SECONDS}s.`,
   `Quick swings on one region go out as one transaction.`,
-  `When fighters beat the boss in Forge Defense, every region refills.`,
+  `Your iron and wood are yours in every game: craft them in Forge It, fight with the swords in Forge Defense.`,
+  `Beat your boss in Forge Defense and every region here refills.`,
 ];
 for (const r of rules) {
   const li = document.createElement("li");

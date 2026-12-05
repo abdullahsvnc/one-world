@@ -135,7 +135,7 @@ describe("WorldCore", () => {
     await asWarrior.write.craft([SWORD, 2n]); // 20 iron, 4 wood
     const [starterBefore, rewardBefore] = await world.read.goldLeftToday();
     await asWarrior.write.attackBoss([2n]);
-    expect(await world.read.bossHp()).to.equal(5450n);
+    expect(await world.read.bossHp([warrior.account.address])).to.equal(5450n);
     expect(await world.read.balanceOf([warrior.account.address, SWORD])).to.equal(0n);
     expect(await world.read.balanceOf([warrior.account.address, GOLD])).to.equal(72n); // 40 + 2*16
     expect(await world.read.damageDealt([1n, warrior.account.address])).to.equal(50n);
@@ -145,8 +145,8 @@ describe("WorldCore", () => {
     await expect(asWarrior.write.attackBoss([1n])).to.be.rejectedWith("InsufficientBalance");
   });
 
-  it("defeating the boss starts a harder epoch and refills every region", async () => {
-    const { world, asMiner, asWarrior, warrior } = await loadFixture(deploy);
+  it("defeating YOUR boss starts a harder epoch and refills every one of YOUR regions", async () => {
+    const { world, asMiner, asWarrior, warrior, miner } = await loadFixture(deploy);
     // 220 swords = 5500 damage. Needs 2200 iron + 440 wood. A pickaxe (6 iron/use) halves the clicks.
     const me = warrior.account.address;
     const burst = async (region: bigint, n: number) => {
@@ -163,25 +163,31 @@ describe("WorldCore", () => {
     }
     await asWarrior.write.craft([SWORD, 220n]);
 
-    await gatherN(asMiner, 1n, 1); // drain region 1 a bit
-    const before = (await world.read.regionReserves())[1];
-    expect(before < 300n).to.equal(true);
+    await time.increase(100);
+    await asWarrior.write.gatherBatch([1n, 20n]); // drain the warrior's region 1 a bit
+    await gatherN(asMiner, 1n, 1); // and the miner's own region 1
+    expect((await world.read.regionReserves([me]))[1] < 300n).to.equal(true);
 
     await asWarrior.write.attackBoss([220n]);
-    expect(await world.read.bossEpoch()).to.equal(2n);
-    expect(await world.read.bossMaxHp()).to.equal(8250n);
-    expect(await world.read.bossHp()).to.equal(8250n);
-    const after = await world.read.regionReserves();
+    expect(await world.read.bossEpoch([me])).to.equal(2n);
+    expect(await world.read.bossMaxHp([me])).to.equal(8250n);
+    expect(await world.read.bossHp([me])).to.equal(8250n);
+    const after = await world.read.regionReserves([me]);
     for (const v of after) expect(v).to.equal(300n);
+    // Other players' worlds are untouched: the miner's boss and drained region stay as they were.
+    const m = miner.account.address;
+    expect(await world.read.bossEpoch([m])).to.equal(1n);
+    expect(await world.read.bossHp([m])).to.equal(5500n);
+    expect((await world.read.regionReserves([m]))[1] < 300n).to.equal(true);
     const events = await world.getEvents.BossDefeated();
     expect(getAddress(events[0].args.finisher!)).to.equal(getAddress(warrior.account.address));
   });
 
   it("region reserve regenerates but never exceeds max", async () => {
-    const { world, asMiner } = await loadFixture(deploy);
+    const { world, asMiner, miner } = await loadFixture(deploy);
     await gatherN(asMiner, IRON_REGION, 5);
     await time.increase(10_000);
-    expect((await world.read.regionReserves())[0]).to.equal(300n);
+    expect((await world.read.regionReserves([miner.account.address]))[0]).to.equal(300n);
   });
 
   it("getOffers pages through offers", async () => {
