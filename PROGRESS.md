@@ -34,6 +34,9 @@
 - sdk/rules.ts mirrors constants; a test fails on mismatch. Apps read RULES (HUD, bars, texts). SDK: goldLeftToday -> {starter, reward}, games(), registerGame(), transfer() (push pattern).
 - 21 tests pass; root + app tsc clean; vite build OK. Browser e2e NOT re-run on v2 yet (local node still has v1 or is dead: redeploy with `npm run deploy:local`).
 
+## Repo
+- GitHub (private): https://github.com/abdullahsvnc/one-world , branch main. TEAM.md = team guide (roles, frozen interface, open questions). Friends need collaborator access (usernames pending).
+
 ## Status (updated after steps 3-5)
 - DONE BountyBoard (contracts/examples/BountyBoard.sol): third-party buy orders by PUSH (safeTransferFrom + data = abi.encode(uint8 kind, a, b); POST=1 gold->(item, amount), FILL=2 item->(bountyId)). Only accepts calls from the world (NotWorld), CEI + nonReentrant, batch refused, cancel refunds. 5 tests.
 - DONE test/Cheats.test.ts (6 demo-friendly attacks incl. raw mint() call and 102-wallet sybil farm capped at STARTER_DAILY_CAP). Total 32 tests pass.
