@@ -107,7 +107,7 @@
 - After task: set self-tune effort/model back to default if changed (not changed so far).
 
 ## Pitch Q&A (user-approved answers)
-- docs/jury-qa.md holds approved jury answers. First one: "isn't paying a fee for every click unrealistic?" (demo is all on-chain on purpose; real product = only ownership changes on-chain, paid by trade commission; player never sees a fee; batching keeps rules enforced; open weakness: demand for cross-game ownership not proven).
+- docs/jury-qa.md holds approved jury answers. First one: "isn't paying a fee for every click unrealistic?" CORRECTED (user found the flaw): creating value (gather, drops, rewards) MUST stay on-chain under contract rules, batched as actions never results; moving value (trade, transfer, craft, boss burn) on-chain; only movement/animation/combat visuals/scoring off-chain. Never say "only ownership changes go on-chain". Cost drops, not zero: cost is traded for security. Open weakness: demand for cross-game ownership not proven.
 
 ## REMINDER before production / demo: fund the funder (user decision 2026-12-05)
 - User decided: request testnet MON near the production stage, not now. REMIND THE USER before going live / before the demo.
