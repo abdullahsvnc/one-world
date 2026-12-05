@@ -17,6 +17,12 @@
 - Demo ideas: "cheater client" script (all cheats revert on-chain) + "hileli Mine It kopyası" showing +30 while chain gives +3.
 - Battle game → real mini game (tower-defense-like) is LATER, not in this 3h foundation block.
 
+## Design principle: stay open to new games (user, 2026-12-05)
+- The structure must stay flexible: different kinds of games must be able to plug in. Security rules must not close that door.
+- One invariant: only the world creates raw value (gather + capped gold budgets). Games move and transform value freely.
+- Extension paths (documented in INTEGRATION.md 3.D): existing actions; own contract via push; game-scoped items backed by world items; skill rewards from a game-held, player-funded pool.
+- Known limit: a new raw resource needs a new WorldCore version (rules are constants). Idea for v3 (not decided): a permissionless recipe registry that only transforms existing items.
+
 ## 3-hour plan (started ~now)
 | Time | Step |
 |---|---|

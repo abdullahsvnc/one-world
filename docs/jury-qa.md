@@ -48,3 +48,24 @@ Bu cümle yanlış. Toplama zincir dışında olursa, eşyanın nereden geldiği
 **Dürüst zayıf nokta (sorulursa saklamayın):**
 
 - Oyuncuların oyunlar arası ortak sahiplik isteyip istemediğini henüz kanıtlamadık.
+
+## "Bu da yine oyuna güvenmek değil mi?"
+
+**Cevap:** Dünya oyunlara güvenmiyor, kurallarına güveniyor. Zincire sonuç değil eylem gider; sonucu kontrat hesaplar.
+
+**Güvenin kaldığı üç yer (dürüst olun):**
+
+| Nerede | Durum |
+|---|---|
+| Botlar ve çok cüzdan (sybil) | Çözülmedi, sınırlı. Kurallar cüzdan başına işler. Ortak bölge rezervleri ve günlük altın tavanları zararı sınırlar. |
+| Oyun içi başarıya bağlı ödül | Dünyada yasak. Boss hasarı = yakılan kılıç × 25. Beceri ödülü isteyen oyun, oyuncuların kendi yatırdığı bir ödül havuzundan öder; o oyuna sadece o oyunun oyuncuları güvenir. |
+| Oyuncunun kendi oyununa güveni | Kötü bir oyun dünyaya yalan söyletemez. Ama kendi oyuncusuna zararlı bir işlem imzalatabilir. Bu her dApp'te aynıdır (phishing). |
+
+## "Sadece sizin 3 oyununuz mu bağlanabiliyor?"
+
+**Cevap:** Hayır. Herkes izinsiz bağlanır. Tek kural: ham değeri sadece dünya üretir; oyunlar değeri taşır ve dönüştürür.
+
+- Yeni tür oyun mevcut eylemleri kullanır (toplama, üretim, pazar, boss).
+- Kendi eşyasını (iksir, kart, kostüm) dünya eşyası karşılığında kendi kontratında basar.
+- Turnuva ve PvP ödülünü oyuncuların yatırdığı havuzdan öder.
+- Dürüst sınır: yeni bir ham kaynak (ör. taş) için yeni bir dünya sürümü gerekir, çünkü kurallar sabit.

@@ -86,6 +86,20 @@ Your contract can hold world items and add new features. The example is [`contra
 - Never ask players for `setApprovalForAll`. One malicious or buggy game could empty every wallet that approved it.
 - Pay players from your own balance. Your contract cannot mint world items.
 
+### D. A new kind of game (what you can add, and the one rule)
+
+**The one rule:** only the world creates raw value (gather, the two capped gold budgets). Your game can move and transform existing value as much as it wants.
+
+| You want | How | Who must trust your game |
+|---|---|---|
+| A new genre on the existing actions (idle, puzzle, racing that pays in iron…) | Call `gather`, `craft`, market and boss from your frontend or bot | Nobody |
+| Your own items (potions, skins, cards) | Mint them in your own ERC-1155 contract, backed by world items that players push to you (burn or escrow) | Only players who use your items |
+| Skill rewards (tournaments, PvP, high scores) | Players push an entry fee into your contract; you pay winners from that pool | Only your players, only for your pool |
+| A brand-new raw resource (e.g. stone) | Not possible on this world: its rules are constants. It needs a new world version | — |
+
+- Your items are yours. Other games choose whether to accept them. The world does not vouch for them.
+- A lying game can only misuse value that players gave it. It cannot change the world supply or another player's balance.
+
 ## 4. Rules (current values)
 
 | Rule | Value |
