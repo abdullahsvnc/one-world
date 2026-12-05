@@ -104,3 +104,11 @@
 - Never enter private keys. Testnet-only keys go in .env by the user.
 - Report honestly: what was verified vs not.
 - After task: set self-tune effort/model back to default if changed (not changed so far).
+
+## REMINDER before production / demo: fund the funder (user decision 2026-12-05)
+- User decided: request testnet MON near the production stage, not now. REMIND THE USER before going live / before the demo.
+- QR flow: scan QR -> site makes a burner wallet -> funder drips MON -> player plays. Cost is per TX, not per click (v2.1 batches clicks): ~0.0075-0.018 MON per tx; 5 clicks in Mine It = 1 tx ~0.008 MON.
+- Recommended FUNDER_DRIP_MON = 0.2 (~15-25 txs = many more clicks with batching; enough for a 2-3 min booth test). 50 players ~ 10 MON; at 0.5 drip ~ 25 MON.
+- Funder address: 0x95d64654Cf4A631d47959C315d380d72d023d408 (3.47 MON on 2026-12-05 = ~17 players at 0.2, ~6 at 0.5). Deployer ~0.04 MON: top up ~0.45 MON before the fresh pre-demo redeploy.
+- Sources: 1) organizers (ask for 20-30 testnet MON), 2) devnads faucet 10 MON/day/address, 3) faucet.monad.xyz. Do NOT farm the faucet with many new wallets (abuse detection).
+- Vercel: FUNDER_PRIVATE_KEY only in Production (not Preview), marked Sensitive if available.
