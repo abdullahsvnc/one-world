@@ -421,31 +421,41 @@ function syncFx() {
 }
 
 let swords = 0;
+let rewardLeft = -1; // today's remaining boss-reward gold; -1 until the first read
 let want = 3;
 let busy = false;
 
 function renderLobby() {
   $("cnt").textContent = String(want);
   $("own").textContent = `you own ${swords}`;
+  $("wOwn").textContent = swords > 0 ? `You hold ${swords} sword${swords > 1 ? "s" : ""}: ${swords} knight${swords > 1 ? "s" : ""} ready to march.` : "You hold no swords yet. Forge them in Forge It or buy them in the lobby.";
   $("dmgPer").textContent = String(RULES.SWORD_DAMAGE);
   $("plan").textContent = `${want} sword${want > 1 ? "s" : ""} → ${want} knight${want > 1 ? "s" : ""}, ${want * RULES.SWORD_DAMAGE} damage to the boss, up to ${want * RULES.BOSS_REWARD_PER_SWORD} gold.`;
   const enter = $("enter") as HTMLButtonElement;
   enter.disabled = busy || want > swords;
   enter.textContent = busy ? "Waiting for the chain…" : want > swords ? `Need ${want - swords} more sword${want - swords > 1 ? "s" : ""}` : "Burn swords & defend";
   ($("practice") as HTMLButtonElement).disabled = busy;
+  ($("goldWarn") as HTMLElement).hidden = rewardLeft !== 0; // 0 = the daily reward budget is spent
 }
 async function refreshInv() {
-  try { swords = (await world.read.inventory()).sword; if (want > MAX_SWORDS) want = MAX_SWORDS; renderLobby(); } catch { /* RPC hiccup: keep last value */ }
+  try {
+    const [inv, gold] = await Promise.all([world.read.inventory(), world.read.goldLeftToday()]);
+    swords = inv.sword; rewardLeft = gold.reward;
+    if (want > MAX_SWORDS) want = MAX_SWORDS;
+    renderLobby();
+    refreshOffers(); // Buy amounts depend on how many swords are missing (re-renders only when that changes)
+  } catch { /* RPC hiccup: keep last value */ }
 }
 refreshInv(); setInterval(refreshInv, 2500);
 
-$("minus").onclick = () => { want = Math.max(1, want - 1); renderLobby(); };
-$("plus").onclick = () => { want = Math.min(MAX_SWORDS, want + 1); renderLobby(); };
+$("minus").onclick = () => { want = Math.max(1, want - 1); renderLobby(); refreshOffers(); };
+$("plus").onclick = () => { want = Math.min(MAX_SWORDS, want + 1); renderLobby(); refreshOffers(); };
 
 let lastSig = "";
 async function refreshOffers() {
   const offers = (await world.read.openOffers(Item.SWORD).catch(() => [])).slice(0, 4);
-  const sig = JSON.stringify(offers);
+  const missing = Math.max(0, want - swords);
+  const sig = JSON.stringify([offers, missing]);
   if (sig === lastSig) return; // re-render only on change so buttons stay clickable
   lastSig = sig;
   const body = $("offers");
@@ -460,8 +470,11 @@ async function refreshOffers() {
     const cells = [`Sword`, short(o.seller), `${o.amount} left`, `${o.price} 🪙`];
     cells.forEach((t, i) => { const td = document.createElement("td"); td.textContent = t; if (i === 1) td.className = "dim"; tr.appendChild(td); });
     const td = document.createElement("td"), b = document.createElement("button");
-    b.textContent = "Buy 1";
-    b.onclick = () => act("Buy", () => world.buy(o.id, 1), () => { refreshHud(); refreshInv(); refreshOffers(); });
+    // ONE tx buys everything still missing (or the whole offer, if it is smaller): Monad bills per transaction
+    const n = Math.min(o.amount, missing);
+    b.textContent = n > 0 ? `Buy ${n}` : "Enough";
+    b.disabled = n <= 0;
+    b.onclick = () => act("Buy", () => world.buy(o.id, n), () => { refreshHud(); refreshInv(); });
     td.appendChild(b); tr.appendChild(td); body.appendChild(tr);
   }
 }
@@ -536,6 +549,7 @@ function showResult() {
 
 $("again").onclick = () => { g.phase = "lobby"; frozen = null; g.chain = null; g.knights = []; g.bossE = null; g.dragonMode = "off"; g.n = want; $("result").classList.remove("on"); $("lobby").classList.add("on"); syncStrip(); refreshInv(); refreshOffers(); };
 $("enter").onclick = enterReal;
+$("wEnter").onclick = () => { gesture = true; audio(); $("welcome").classList.remove("on"); $("lobby").classList.add("on"); };
 $("practice").onclick = startPractice;
 $("hourglass").onclick = () => { gesture = true; audio(); startWave(); };
 $("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "🔇" : "🔊"; gesture = true; };

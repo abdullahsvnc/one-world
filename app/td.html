@@ -75,6 +75,10 @@
   .btnrow button { padding:11px 18px; font-size:15px; }
   .chain { border:3px solid #3f7a45; background:rgba(110,190,110,.2); border-radius:10px; padding:10px 12px; font-size:14px; color:#25451f; font-weight:700; }
   .cosmetic { border:3px dashed #a98350; border-radius:10px; padding:10px 12px; font-size:14px; font-weight:700; }
+  .steps { margin:8px 0 4px; padding:0; list-style:none; display:grid; gap:7px; }
+  .steps li { display:flex; gap:10px; align-items:center; font-weight:700; font-size:14px; }
+  .steps li span { flex:none; width:30px; height:30px; border-radius:50%; border:3px solid var(--ink); background:linear-gradient(#ffe27a,#f0a81f); display:grid; place-items:center; font-weight:900; color:#3a2208; }
+  .mine { margin-top:10px; padding:8px 12px; border:3px dashed #a98350; border-radius:10px; font-weight:800; font-size:14px; }
   .offers td { padding:5px 6px; font-size:14px; border-bottom:2px solid #d9bd7c; color:#4a3418; }
   .offers .dim { color:#8a6a3a; }
   .offers button { padding:4px 10px; font-size:13px; }
@@ -120,8 +124,22 @@
       <div class="flash" id="flash"></div>
     </div>
 
+    <!-- Welcome: shown every time you walk in -->
+    <div class="overlay on" id="welcome"><div class="card">
+      <h2>⚔ Welcome, defender</h2>
+      <p class="note">Goblins pour out of the world boss's cave and march on your forge. Swords from the Forge It smithy become knights.</p>
+      <ul class="steps">
+        <li><span>1</span><div>Choose how many swords to bring.</div></li>
+        <li><span>2</span><div>Place your knights anywhere they can reach the path.</div></li>
+        <li><span>3</span><div>Hold five waves, then the dragon walks the lane.</div></li>
+        <li><span>4</span><div>Break its armor and every sword strikes the boss for real damage and gold.</div></li>
+      </ul>
+      <div class="mine" id="wOwn">Counting your swords…</div>
+      <div class="btnrow"><button class="cta" id="wEnter">Enter the battlefield</button></div>
+    </div></div>
+
     <!-- Lobby: pick how many swords to bring -->
-    <div class="overlay on" id="lobby"><div class="card">
+    <div class="overlay" id="lobby"><div class="card">
       <h2>Forge Defense</h2>
       <p class="note">Goblins pour out of the world boss's cave. Each sword you bring is a knight who guards the forge. Hold five waves, then the dragon itself comes. Break its armor and your swords strike.</p>
       <h3>Swords to bring</h3>
@@ -132,6 +150,7 @@
         <span class="note" id="own"></span>
       </div>
       <p class="note" id="plan"></p>
+      <p class="warn" id="goldWarn" hidden>No reward gold is left today. Swords still burn and hit the boss, but they pay nothing.</p>
       <p class="warn">Entering burns the swords on-chain. Damage and gold are fixed by the contract (sword × <span id="dmgPer"></span> damage). How well you play only changes the score on screen.</p>
       <div class="btnrow">
         <button class="cta" id="enter">Burn swords &amp; defend</button>
