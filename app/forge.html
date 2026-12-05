@@ -1,23 +1,194 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Forge It</title><link rel="stylesheet" href="./style.css" /></head>
+<html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Forge It · One World</title>
+<link rel="stylesheet" href="./style.css" />
+<style>
+  /* Page-local styles: style.css belongs to another teammate, so the game keeps its own. */
+  :root { --ink:#2f2312; --wood:#8a5a2e; --wood-d:#5e3a1c; --parch:#f6e6b0; --parch-d:#e7cf8a; --gold:#ffd35c; --fire:#ff8a3a; }
+  body.forge { --accent:#ffb347; background:#1b1220; color:#f6e3b4; font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; }
+  body.forge header { background:linear-gradient(#4a3019,#3a2616); border-bottom:3px solid #1f140a; }
+  body.forge header h1 { color:var(--gold); text-shadow:0 2px 0 var(--ink); }
+  body.forge header .tag, body.forge .back { color:#d9c28a; }
+  body.forge .back { border-color:#8a5a2e; }
+  body.forge #hud .addr { color:#d9c28a; }
+  .stage { max-width:1100px; margin:14px auto 28px; padding:0 14px; display:grid; gap:12px; }
+  .wrap { position:relative; border:4px solid var(--ink); border-radius:16px; overflow:hidden; background:#120d1c;
+          box-shadow:0 0 0 3px #8a5a2e, 0 14px 40px rgba(0,0,0,.55); }
+  canvas#c { display:block; width:100%; aspect-ratio:16/9; touch-action:manipulation; cursor:pointer; }
+
+  /* ── cartoon text and buttons ── */
+  .stroke { -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; font-weight:900; letter-spacing:.02em; }
+  button { font-family:inherit; border:3px solid var(--ink); border-radius:12px; font-weight:900; cursor:pointer;
+           background:linear-gradient(#a67342,#7a4f27); color:#fff3d0; text-shadow:0 2px 0 var(--ink);
+           box-shadow:0 3px 0 var(--ink); transition:transform .06s; }
+  button:active:not(:disabled) { transform:translateY(2px); box-shadow:0 1px 0 var(--ink); }
+  button:disabled { opacity:.55; cursor:default; }
+  button.cta { background:linear-gradient(#ffe27a,#f0a81f); color:#3a2208; text-shadow:0 1px 0 rgba(255,255,255,.5); }
+  button.sel { background:linear-gradient(#ffe27a,#f0a81f); color:#3a2208; text-shadow:0 1px 0 rgba(255,255,255,.5); }
+
+  /* ── in-canvas HUD ── */
+  .hud { position:absolute; inset:0; pointer-events:none; }
+  .hud-top { position:absolute; top:10px; left:10px; right:10px; display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .plate { padding:7px 18px; border-radius:10px; border:3px solid #12151c; color:#fff; font-weight:900; letter-spacing:.06em;
+           font-size:clamp(11px,1.7vw,18px); background:linear-gradient(#444a5a,#272b36); box-shadow:inset 0 0 0 2px #646b7d, 0 3px 0 rgba(0,0,0,.35); }
+  .woodbar { display:flex; align-items:center; gap:clamp(8px,1.8vw,22px); padding:5px clamp(8px,1.6vw,18px); border-radius:10px; border:3px solid var(--ink);
+             background:linear-gradient(#9a6a38,#6c4421); box-shadow:inset 0 0 0 2px #b58350, 0 3px 0 rgba(0,0,0,.35); font-weight:900; }
+  .woodbar .it { display:flex; align-items:center; gap:6px; font-size:clamp(12px,1.9vw,22px); color:#ffe27a; text-shadow:0 2px 0 var(--ink); font-variant-numeric:tabular-nums; }
+  .woodbar .it i { font-style:normal; font-size:1.15em; filter:drop-shadow(0 2px 0 var(--ink)); }
+  .ctl { display:contents; } /* desktop: the controls float over the scene */
+  .timing { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); width:min(460px,56%); padding:6px 12px 9px; border-radius:10px; pointer-events:auto;
+            border:3px solid var(--ink); background:linear-gradient(#9a6a38,#6c4421); box-shadow:inset 0 0 0 2px #b58350, 0 3px 0 rgba(0,0,0,.35); }
+  .timing .row { display:flex; justify-content:space-between; gap:8px; font-weight:900; font-size:clamp(9px,1.3vw,13px); color:#fff3d0; text-shadow:0 2px 0 var(--ink); margin-bottom:4px; }
+  .track { position:relative; height:clamp(12px,2vw,20px); border-radius:9px; background:var(--ink); overflow:hidden; }
+  .track .sweet { position:absolute; top:0; bottom:0; width:16%; background:linear-gradient(#ffe27a,#f0a81f); opacity:.9; border-radius:6px; transition:left .15s; }
+  .track .sweet::after { content:""; position:absolute; left:34%; right:34%; top:0; bottom:0; background:#fff7cf; border-radius:4px; }
+  .track .mk { position:absolute; top:-2px; bottom:-2px; width:6px; margin-left:-3px; background:#ff6b3d; border:2px solid #fff3d0; border-radius:4px; }
+  .heat { height:5px; border-radius:4px; background:var(--ink); margin-top:5px; overflow:hidden; }
+  .heat i { display:block; height:100%; width:0; background:linear-gradient(90deg,#ff5a1a,#ffd36b); }
+  .hgb { position:absolute; right:12px; bottom:12px; display:grid; justify-items:center; gap:4px; pointer-events:auto; }
+  .hgb button { width:clamp(54px,8vw,84px); height:clamp(54px,8vw,84px); border-radius:50%; padding:0; font-size:clamp(24px,4vw,40px);
+                background:radial-gradient(circle at 35% 30%,#ffb04a,#c4501b); border:4px solid var(--ink); box-shadow:0 0 0 4px #8a5a2e, 0 4px 0 4px var(--ink); }
+  .hgb .lbl { font-size:clamp(9px,1.3vw,13px); color:#fff3d0; background:var(--ink); border-radius:8px; padding:2px 8px; font-weight:900; letter-spacing:.05em; }
+  .banner { position:absolute; left:50%; top:24%; transform:translate(-50%,-50%); text-align:center; opacity:0; pointer-events:none; width:90%; }
+  .banner b { display:block; font-size:clamp(26px,6vw,62px); color:#ffe9b0; }
+  .banner span { display:block; font-size:clamp(12px,2vw,20px); color:#fff3d0; font-weight:900; text-shadow:0 2px 0 var(--ink); }
+  .flash { position:absolute; inset:0; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center, rgba(255,170,60,0) 40%, rgba(255,150,40,.75)); }
+
+  /* ── parchment cards ── */
+  .grid { display:grid; grid-template-columns:1.15fr 1fr; gap:12px; align-items:start; }
+  .card { position:relative; color:#4a3418; border:6px solid #6b4423; border-radius:16px; padding:16px 20px;
+          background:linear-gradient(#f9ecbd,var(--parch-d)); box-shadow:inset 0 0 0 3px #c79a5a, 0 0 0 3px var(--ink), 0 12px 30px rgba(0,0,0,.45); }
+  .card::before, .card::after { content:""; position:absolute; top:9px; width:10px; height:10px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff,#9aa0aa); border:2px solid var(--ink); }
+  .card::before { left:9px; } .card::after { right:9px; }
+  .card h2 { margin:0 0 6px; font-size:24px; color:#fff3d0; -webkit-text-stroke:6px var(--ink); paint-order:stroke fill; font-weight:900; text-transform:none; letter-spacing:.02em; }
+  .card h3 { margin:12px 0 6px; font-size:12px; color:#8a5a2e; text-transform:uppercase; letter-spacing:.1em; font-weight:900; }
+  .card p { margin:6px 0; }
+  .card a { color:#a1480f; font-weight:900; }
+  .tabs { display:flex; gap:8px; margin:6px 0 4px; }
+  .tabs button { padding:8px 16px; font-size:15px; }
+  .stepper { display:flex; align-items:center; gap:10px; margin:8px 0 4px; flex-wrap:wrap; }
+  .stepper button { width:40px; height:40px; padding:0; font-size:22px; }
+  .stepper button.max { width:auto; padding:0 12px; font-size:14px; }
+  .stepper .num { min-width:60px; text-align:center; font-size:40px; font-weight:900; color:#d84a2a; -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; }
+  .note { font-size:13px; color:#7a5a30; }
+  .warn { font-size:13px; color:#a1480f; font-weight:700; }
+  .btnrow { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  .btnrow button { padding:11px 18px; font-size:15px; }
+  .chain { border:3px solid #3f7a45; background:rgba(110,190,110,.2); border-radius:10px; padding:9px 12px; font-size:14px; color:#25451f; font-weight:700; }
+  .cosmetic { border:3px dashed #a98350; border-radius:10px; padding:9px 12px; font-size:14px; font-weight:700; }
+  .need { font-weight:900; } .need.bad { color:#b3261e; } .need.ok { color:#25761e; }
+  table.offers { width:100%; border-collapse:collapse; }
+  .offers td { padding:5px 6px; font-size:14px; border-bottom:2px solid #d9bd7c; color:#4a3418; }
+  .offers .dim { color:#8a6a3a; }
+  .offers button { padding:4px 10px; font-size:13px; }
+  .card input, .card select { font:inherit; font-weight:900; color:#4a3418; background:#fff6d6; border:3px solid #8a5a2e; border-radius:8px; padding:6px 8px; width:88px; }
+  .card select { width:auto; }
+  .row2 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0; }
+  .strip { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:10px 14px; border:3px solid var(--ink); border-radius:12px;
+           background:linear-gradient(#6c4421,#553416); box-shadow:inset 0 0 0 2px #8a5a2e; }
+  .strip .hint { flex:1 1 260px; font-size:14px; color:#f6e3b4; font-weight:700; }
+  .strip button { padding:7px 14px; }
+  @media (max-width:760px) {
+    .grid { grid-template-columns:1fr; }
+    .stage { padding:0 8px; }
+    /* phones: the controls sit under the scene instead of covering the anvil */
+    .ctl { display:flex; align-items:center; gap:10px; padding:8px; background:linear-gradient(#4a3019,#3a2616); border-top:3px solid var(--ink); }
+    .timing, .hgb { position:static; transform:none; }
+    .timing { flex:1; width:auto; }
+    .hgb button { width:56px; height:56px; font-size:26px; }
+  }
+</style></head>
 <body class="forge">
-<header><a class="back" href="./index.html">← Back</a><h1>🔥 Forge It</h1><span class="tag">a One World game</span><div id="hud">connecting…</div></header>
-<main>
-  <section class="panel"><h2>Buy raw materials (from miners in any game)</h2>
-    <table><thead><tr><th>Item</th><th>Seller</th><th>Left</th><th>Price</th><th></th></tr></thead><tbody id="offers"></tbody></table>
-  </section>
-  <section class="panel"><h2>Anvil</h2>
-    <div class="row">
-      <button id="sword">Forge Sword (10 iron + 2 wood)</button>
-      <button id="pickaxe">Forge Pickaxe (3 iron + 2 wood)</button>
+<header>
+  <a class="back" href="./index.html">← Back</a>
+  <h1>🔥 Forge It</h1><span class="tag">a One World game · buy iron and wood, forge, sell to fighters</span>
+  <div id="hud">connecting…</div>
+</header>
+<div class="stage">
+  <div class="wrap" id="wrap">
+    <canvas id="c" aria-label="Forge It smithy"></canvas>
+    <div class="hud">
+      <div class="hud-top">
+        <div class="plate">THE SMITHY</div>
+        <div class="woodbar">
+          <span class="it" title="Iron"><i>⛓</i><span id="hIron">0</span></span>
+          <span class="it" title="Wood"><i>🪵</i><span id="hWood">0</span></span>
+          <span class="it" title="Swords"><i>🗡</i><span id="hSword">0</span></span>
+          <span class="it" title="Pickaxes"><i>⛏</i><span id="hPick">0</span></span>
+          <span class="it" title="Gold"><i>🪙</i><span id="hGold">0</span></span>
+        </div>
+      </div>
+      <div class="banner" id="banner"><b class="stroke" id="bannerText"></b><span id="bannerSub"></span></div>
+      <div class="flash" id="flash"></div>
     </div>
-  </section>
-  <section class="panel"><h2>Sell your work</h2>
-    <div class="row">Sell <input id="amt" type="number" value="1" min="1" />
-      <select id="item"><option value="3">Sword</option><option value="4">Pickaxe</option></select>
-      at <input id="price" type="number" value="14" min="1" /> gold each <button id="sell">List</button></div>
-  </section>
-</main>
+    <div class="ctl">
+      <div class="timing">
+        <div class="row"><span>HAMMER TIMING · for show</span><span id="combo">STYLE 0</span></div>
+        <div class="track"><div class="sweet" id="sweet"></div><div class="mk" id="mk"></div></div>
+        <div class="heat" title="Heat of the metal"><i id="heatFill"></i></div>
+      </div>
+      <div class="hgb"><button id="hammerBtn" aria-label="Hammer">🔨</button><span class="lbl">HAMMER</span></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card" id="forgeCard">
+      <h2>Forge</h2>
+      <div class="tabs">
+        <button id="tabSword" class="sel">🗡 Sword</button>
+        <button id="tabPick">⛏ Pickaxe</button>
+      </div>
+      <div class="stepper">
+        <button id="minus" aria-label="fewer">−</button>
+        <div class="num" id="cnt">1</div>
+        <button id="plus" aria-label="more">+</button>
+        <button class="max" id="max" title="As many as your materials allow">Max</button>
+      </div>
+      <p id="recipe" class="note"></p>
+      <p id="plan" class="need"></p>
+      <div class="btnrow">
+        <button class="cta" id="forgeBtn">Forge</button>
+        <button id="buyBtn">Buy materials &amp; forge</button>
+      </div>
+      <h3>On screen (cosmetic)</h3>
+      <div class="cosmetic">The anvil, the sparks and the timing bar are for show. Hitting the sweet spot changes your style score and nothing else.</div>
+      <h3>On chain (the real result)</h3>
+      <div class="chain" id="chainBox">One forge transaction turns the materials into items. The contract decides what is made. N items cost ONE transaction, and so does each purchase.</div>
+    </div>
+
+    <div class="card">
+      <h2>Materials</h2>
+      <p class="note">Cheapest offers first, from miners in any game. Each button buys what your plan is missing, in one transaction.</p>
+      <h3>Iron</h3>
+      <table class="offers"><tbody id="ironOffers"></tbody></table>
+      <h3>Wood</h3>
+      <table class="offers"><tbody id="woodOffers"></tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>Sell your work</h2>
+      <div class="row2">Sell <input id="amt" type="number" value="1" min="1" />
+        <select id="item"><option value="3">Sword</option><option value="4">Pickaxe</option></select>
+        at <input id="price" type="number" value="14" min="1" /> gold each</div>
+      <div class="btnrow"><button class="cta" id="sell">List for sale</button></div>
+      <p class="note" id="profit"></p>
+      <h3>Who buys swords</h3>
+      <p class="note">Fighters burn swords in <a href="./td.html">Forge Defense</a>: every sword hits the world boss and pays them gold from the world's reward budget. They buy swords from the market, so your listing is their shopping list.</p>
+      <p class="note" id="swordMarket"></p>
+    </div>
+
+    <div class="card">
+      <h2>How it works</h2>
+      <p class="note">1. Buy iron and wood. 2. Forge swords or pickaxes. 3. List them for sale. 4. Fighters burn them in Forge Defense, which refills the mines when the boss falls.</p>
+      <p class="warn">Gas: Monad bills per transaction, not per click. Forging N items is one transaction and buying from an offer is one transaction.</p>
+    </div>
+  </div>
+
+  <div class="strip">
+    <span class="hint" id="hint">Tap the anvil or press Space to hammer. The forge button sends the real transaction.</span>
+    <button id="mute" title="Toggle sound">🔊</button>
+  </div>
+</div>
 <script type="module" src="./src/forge.ts"></script>
 </body></html>
