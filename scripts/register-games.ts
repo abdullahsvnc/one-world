@@ -1,4 +1,4 @@
-// Registers our three games once they have a public URL. Anyone could do the same for their own game.
+// Registers our games once they have a public URL. Anyone could do the same for their own game.
 //   APP_URL=https://your-host npx hardhat run scripts/register-games.ts --network monadTestnet
 import fs from "fs";
 import hre from "hardhat";
@@ -13,7 +13,7 @@ async function main() {
   const n = Number(await world.read.gameCount());
   const have = new Set<string>();
   for (let i = 0; i < n; i++) have.add((await world.read.getGame([BigInt(i)])).url);
-  for (const [name, page] of [["Mine It", "mine"], ["Forge It", "forge"], ["The Great Forge", "battle"]]) {
+  for (const [name, page] of [["Mine It", "mine"], ["Forge It", "forge"], ["Forge Defense", "td"]]) {
     if (have.has(`${appUrl}/${page}.html`)) {
       console.log("already registered", name);
       continue;

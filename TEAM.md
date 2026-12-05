@@ -46,7 +46,7 @@ npm run lumberjack -- --local    # isteğe bağlı: 4. uygulama (ABI-only bot)
   1. **Başlangıç:** oyuncu kaç kılıçla girdiğini seçer. `attackBoss(n)` bu kılıçları yakar ve hasarı ile ödülü zincir hesaplar.
   2. **Kılıç alma:** `read.openOffers(Item.SWORD)` ile teklifleri listeleyip `buy(offerId, n)` ile satın alırsınız.
 - **Önemli:** Oyun içi skor zinciri etkilemez. Hasar = kılıç sayısı × 25, kontrat bunu sabit hesaplar. Oyun sadece görsel bir sunum.
-- **Örnek kod:** `app/src/battle.ts`. Yeni oyun hazır olana kadar eski `battle.html` kalsın.
+- Forge Defense (`app/td.html`, `app/src/td*.ts`) The Great Forge'un yerini aldı. `battle.html` artık `td.html`'e yönlendirir (zincirdeki kayıt id 2 oraya bakıyor).
 
 ## 5. Pitch ve hileli kopya (Arkadaş 2)
 

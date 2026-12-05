@@ -15,7 +15,7 @@ Each game decides its own gameplay off-chain. Ownership, production limits, craf
 ```
 Mine It (gather)  ──iron/wood──▶  Market (escrow, atomic)  ──▶  Forge It (craft)
       ▲                                                            │ swords
-      └──── regions refill when the boss falls ◀── Great Forge (attackBoss: sink + gold source)
+      └──── regions refill when the boss falls ◀── Forge Defense (attackBoss: sink + gold source)
 ```
 
 ## Rules (constants in `contracts/WorldCore.sol`)
@@ -58,7 +58,7 @@ npx tsx scripts/lumberjack.ts --local   # the independent "4th app"
 | `contracts/WorldCore.sol` | The whole protocol |
 | `test/WorldCore.test.ts` | Rules, market atomicity, boss, no-admin check |
 | `sdk/` | ABI + thin TypeScript client (viem). It holds no privilege |
-| `app/` | Mine It, Forge It, Great Forge, Dashboard (Vite, multi-page) |
+| `app/` | Mine It, Forge It, Forge Defense, Dashboard (Vite, multi-page) |
 | `scripts/lumberjack.ts` | Independent app: ABI only, no SDK |
 | `tools/funder.ts` | Testnet gas drip for burner wallets. Onboarding only, no game power |
 

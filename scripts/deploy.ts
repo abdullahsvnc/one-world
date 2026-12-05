@@ -34,7 +34,7 @@ async function main() {
   // Registry entries are permanent. On a public chain, register only once the games have a public URL.
   const appUrl = process.env.APP_URL ?? (net === "monadTestnet" ? undefined : "http://localhost:5173");
   if (appUrl) {
-    for (const [name, page] of [["Mine It", "mine"], ["Forge It", "forge"], ["The Great Forge", "battle"]]) {
+    for (const [name, page] of [["Mine It", "mine"], ["Forge It", "forge"], ["Forge Defense", "td"]]) {
       const hash = await contract.write.registerGame([name, `${appUrl}/${page}.html`]);
       await pc.waitForTransactionReceipt({ hash });
     }

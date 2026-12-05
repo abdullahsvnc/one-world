@@ -123,3 +123,8 @@
 - Sources: 1) organizers (ask for 20-30 testnet MON), 2) devnads faucet 10 MON/day/address, 3) faucet.monad.xyz. Do NOT farm the faucet with many new wallets (abuse detection).
 - Vercel: FUNDER_PRIVATE_KEY only in Production (not Preview), marked Sensitive if available.
 - UPDATE 2026-12-05: user got test MON. Funder balance 8.37 MON (checked on chain) = ~41 players at 0.2 drip, ~16 at 0.5. Deployer 0.14 MON (enough for registering games). Re-check before demo; top up only if more players expected. A fresh pre-demo redeploy needs ~0.41 MON on the deployer (WorldCore 3.18M + BountyBoard 0.85M gas) + ~0.04 for registering games: move ~0.35 MON from the funder to the deployer first.
+
+## Status (2026-12-05, Forge Defense replaces The Great Forge)
+- Forge Defense (td.html, PR #1) merged and linked from the hub. The Great Forge removed: battle.ts deleted, battle.html now only redirects to td.html, because the permanent on-chain registry entry (id 2, "The Great Forge") points there.
+- deploy.ts / register-games.ts now register "Forge Defense" -> td.html. NOT yet registered on testnet: run `APP_URL=https://one-world-ten.vercel.app npx hardhat run scripts/register-games.ts --network monadTestnet` (needs the deployer key in .env; skips games already registered).
+- Every page has a "← Back" button to the hub.
