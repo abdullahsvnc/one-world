@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>One World · Live Economy</title><link rel="stylesheet" href="./style.css" /></head>
+<body class="dash">
+<header><h1>ONE WORLD</h1><span class="tag">Live economy · read straight from the chain</span><span id="contract" class="dim" style="margin-left:auto"></span></header>
+<main>
+  <div class="grid">
+    <div class="panel"><h2>Actions</h2><div class="big" id="s-tx">0</div></div>
+    <div class="panel"><h2>Players</h2><div class="big" id="s-players">0</div></div>
+    <div class="panel"><h2>Iron mined</h2><div class="big" id="s-iron">0</div></div>
+    <div class="panel"><h2>Wood cut</h2><div class="big" id="s-wood">0</div></div>
+    <div class="panel"><h2>Swords forged</h2><div class="big" id="s-forged">0</div></div>
+    <div class="panel"><h2>Swords destroyed</h2><div class="big" id="s-burned">0</div></div>
+    <div class="panel"><h2>Market volume</h2><div class="big" id="s-volume">0</div><span class="dim">gold</span></div>
+    <div class="panel"><h2>Gold left today</h2><div class="big" id="s-gold">…</div></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <section class="panel"><h2>Regions</h2><div id="regions"></div>
+      <h2 style="margin-top:16px" id="boss-title">Boss</h2><div class="bar" style="height:14px"><i id="hpbar"></i></div><p id="hp" class="dim"></p></section>
+    <section class="panel"><h2>Live feed</h2><div class="feed" id="feed"></div></section>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr">
+    <section class="panel"><h2>Games plugged into this world <span class="dim">(anyone can register; it grants no power)</span></h2><div id="games" class="dim">…</div></section>
+  </div>
+</main>
+<script type="module" src="./src/dashboard.ts"></script>
+</body></html>

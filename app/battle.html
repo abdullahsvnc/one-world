@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>The Great Forge</title><link rel="stylesheet" href="./style.css" /></head>
+<body class="battle">
+<header><h1>⚔ The Great Forge</h1><span class="tag">a One World event</span><div id="hud">connecting…</div></header>
+<main>
+  <section class="panel">
+    <h2 id="title">World boss</h2>
+    <div class="boss" id="boss">🐉</div>
+    <div class="bar" style="height:16px"><i id="hpbar" style="width:100%"></i></div>
+    <p class="big" id="hp">…</p>
+    <p class="dim">Each sword deals 25 damage and is destroyed. Reward: 16 gold per sword from the capped daily world budget. When the boss falls, every mine region refills.</p>
+    <div class="row"><button id="hit1">Attack with 1 sword</button><button id="hit5" class="ghost">Attack with 5</button></div>
+  </section>
+  <section class="panel"><h2>Buy swords (from smiths in any game)</h2>
+    <table><tbody id="offers"></tbody></table>
+  </section>
+  <section class="panel"><h2>Recent hits</h2><div class="feed" id="hits"></div></section>
+</main>
+<script type="module" src="./src/battle.ts"></script>
+</body></html>

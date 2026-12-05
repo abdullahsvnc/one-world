@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Forge It</title><link rel="stylesheet" href="./style.css" /></head>
+<body class="forge">
+<header><h1>🔥 Forge It</h1><span class="tag">a One World game</span><div id="hud">connecting…</div></header>
+<main>
+  <section class="panel"><h2>Buy raw materials (from miners in any game)</h2>
+    <table><thead><tr><th>Item</th><th>Seller</th><th>Left</th><th>Price</th><th></th></tr></thead><tbody id="offers"></tbody></table>
+  </section>
+  <section class="panel"><h2>Anvil</h2>
+    <div class="row">
+      <button id="sword">Forge Sword (10 iron + 2 wood)</button>
+      <button id="pickaxe">Forge Pickaxe (3 iron + 2 wood)</button>
+    </div>
+  </section>
+  <section class="panel"><h2>Sell your work</h2>
+    <div class="row">Sell <input id="amt" type="number" value="1" min="1" />
+      <select id="item"><option value="3">Sword</option><option value="4">Pickaxe</option></select>
+      at <input id="price" type="number" value="16" min="1" /> gold each <button id="sell">List</button></div>
+  </section>
+</main>
+<script type="module" src="./src/forge.ts"></script>
+</body></html>

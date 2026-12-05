@@ -1,0 +1,11 @@
+node_modules
+artifacts
+cache
+typechain-types
+dist
+app/dist
+.env
+.env.local
+app/.env.local
+deployments/localhost.json
+.claude/settings.local.json

@@ -1,0 +1,72 @@
+# One World — progress file (source of truth across compacts)
+
+## Context
+- Monad Blitz hackathon. Rubric: Execution 24, On-chain necessity/Monad fit 20, Community vote 20, Problem&promise 16, Originality 12, Presentation 8.
+- User (Turkish, STE style: short sentences, result first, tables). Game developer. Wants honest critique.
+- User's latest ask (2026-12-05): act as ORCHESTRATOR, build a SOLID FOUNDATION that external games can integrate; do research (economy + technical); ~3 hours; make a 3-hour plan and execute fast.
+
+## Decisions so far
+- Product: ownerless shared game economy protocol. Demo = 3 games (Mine It, Forge It, The Great Forge/battle) + dashboard + independent "lumberjack" bot (ABI only) as 4th app.
+- Pitch framing: our company is the FIRST DEVELOPER, not the owner. Protocol open + permissionless.
+- Trust model: contract NEVER trusts a game's claim. Resources enter only via on-chain rules (gather energy+reserve, capped gold budgets). "A game can lie, it cannot make the world lie." Games reward players only from their own pocket.
+- Openness: items move to a token standard so third-party CONTRACTS can hold items. Default plan ERC-1155 (OZ 5.6.1 installed) with gold transferable. Research agent compares ERC-1155 vs ERC-6909 (per-id allowances) — apply its recommendation if clearly better and buildable in time.
+- Safety: "don't approve, push" pattern: our UIs never ask setApprovalForAll; third-party contracts accept pushes (safeTransferFrom with data). Use OZ internal `_update` (no receiver callbacks) for gather/craft/market/boss mints/burns/escrow → no reentrancy surface in core.
+- Separate gold budgets: starter (new players) vs boss rewards, so late joiners are never stuck at 0 gold.
+- Permissionless game registry `registerGame(name,url)` (discovery only; shown on dashboard).
+- BountyBoard example contract = third-party contract adding buy orders (feature core lacks), push pattern.
+- Demo ideas: "cheater client" script (all cheats revert on-chain) + "hileli Mine It kopyası" showing +30 while chain gives +3.
+- Battle game → real mini game (tower-defense-like) is LATER, not in this 3h foundation block.
+
+## 3-hour plan (started ~now)
+| Time | Step |
+|---|---|
+| 0:00–0:15 | Research agents launched (Monad constraints, prior art + ERC-1155 vs 6909, economy simulation in `research/`). Progress file. Compact. |
+| 0:15–1:15 | Contract v2: IWorldCore (already drafted at contracts/IWorldCore.sol — align with impl), token layer, split budgets, registry, VERSION. Update tests (13 existing) + new tests (transfer, push pattern, registry, budgets, uri). |
+| 1:15–1:35 | BountyBoard example + tests; cheater-client tests. |
+| 1:35–1:55 | Apply research: economy constants from simulation; Monad specifics (gas limit, getLogs range, hot slots). |
+| 1:55–2:25 | SDK + apps + dashboard (games registry list) + lumberjack registers itself. `npm run abi`. Re-run local e2e in browser. |
+| 2:25–2:45 | INTEGRATION.md for external devs; cheater script; Monad testnet deploy + Sourcify verify (needs user's testnet keys in .env — user must enter them; never enter keys ourselves). |
+| 2:45–3:00 | Update architecture doc (Claude Doc) + README. Buffer. |
+
+## Status (updated after step 2)
+- DONE step 2: WorldCore v2 = `ERC1155, IWorldCore` (OZ 5.6.1). Internal moves via `_update` (no callbacks). Escrow held by the contract itself; direct safeTransfer into WorldCore reverts (no receiver). Gold transferable. Split budgets (starter / reward). registerGame/gameCount/getGame. VERSION "2.0.0", name/symbol, on-chain data-URI `uri()`, supportsInterface(IWorldCore). IWorldCore now also has joined() and damageDealt().
+- DONE economy constants from research/sim.mjs (tuned set): energy 20 @ 1/5s, starter 40, reserve 300 @ 1/2s (partial tick kept), sword 10 iron + 2 wood, boss 5500 (x1.5), reward 16/sword, budgets starter 4000 (sim said 2500; raised for ~100 audience players, untested) / reward 12500. Sim = scripted players, NOT play-tested.
+- sdk/rules.ts mirrors constants; a test fails on mismatch. Apps read RULES (HUD, bars, texts). SDK: goldLeftToday -> {starter, reward}, games(), registerGame(), transfer() (push pattern).
+- 21 tests pass; root + app tsc clean; vite build OK. Browser e2e NOT re-run on v2 yet (local node still has v1 or is dead: redeploy with `npm run deploy:local`).
+
+## Status (updated after steps 3-5)
+- DONE BountyBoard (contracts/examples/BountyBoard.sol): third-party buy orders by PUSH (safeTransferFrom + data = abi.encode(uint8 kind, a, b); POST=1 gold->(item, amount), FILL=2 item->(bountyId)). Only accepts calls from the world (NotWorld), CEI + nonReentrant, batch refused, cancel refunds. 5 tests.
+- DONE test/Cheats.test.ts (6 demo-friendly attacks incl. raw mint() call and 102-wallet sybil farm capped at STARTER_DAILY_CAP). Total 32 tests pass.
+- DONE deploy.ts also deploys BountyBoard + registers Mine It / Forge It / The Great Forge (APP_URL env, default localhost) + writes VITE_BOARD_ADDRESS. Lumberjack registers itself once. Dashboard: games panel (HTML-escaped stranger text), registry feed, swords destroyed from TransferSingle burns, both budgets.
+- DONE browser e2e on local v2: mine 12 iron -> buy 5 wood from bot -> forge sword -> boss 5500->5475, gold 35->51 -> dashboard all correct, no console errors.
+- Default prices: iron/wood 1, sword 16 (sim). 
+- NOT DONE: per-function gas limits (needs testnet measurement after deploy; Monad cold access costs differ from Hardhat), fallback RPC in SDK, BountyBoard UI (none; contract + tests only).
+
+## Research findings (agents done)
+- Monad: charges GAS LIMIT (verified docs) -> SDK must set tight per-function gas (measure + ~15%). 300 ms blocks, finality 2 blocks. getLogs testnet limit undocumented -> keep 100-block chunks. Public RPC 20 rps (per IP unknown) -> fallback RPCs rpc-testnet.monadinfra.com, rpc.ankr.com/monad_testnet. Reserve balance 10 MON rule: test a burner with ~0.1 MON before demo (unverified behaviour). Nonces: track locally (viem nonceManager). Verify: sourcify apiUrl https://sourcify-api-monad.blockvision.org, browserUrl https://monadvision.com, bytecodeHash "ipfs". Hot slots (boss hp, budgets, nextOfferId) only cause re-execution, still correct.
+- Token: ERC-1155 recommended over 6909 (wallet/explorer display of 6909 unproven). Never ask setApprovalForAll in our UIs; push with data.
+- Economy: old params broke (warriors lost gold per sword). Sybil wallets remain the real threat (10 bots ~55% dmg); mitigation is off-chain (fresh deploy for demo, funder allowlist). Redeploy a fresh world right before the demo (budgets + boss reset).
+
+## Team split (user asked; proposed, awaiting user decision)
+- Me+user: contract/SDK/deploy (critical path). Friend 1: battle mini game (tower defense) using only attackBoss/buy/inventory. Friend 2: pitch, demo script, dashboard visuals, "cheating Mine It copy" frontend.
+- Needs a GitHub repo to share; not created yet (needs user OK to push).
+
+## Current code state (all in this folder)
+- contracts/WorldCore.sol: v1, custom balance mapping `_bal`, single gold budget (DAILY_GOLD_CAP 20000), no registry, no ERC-1155. 13 tests passing (test/WorldCore.test.ts).
+- contracts/IWorldCore.sol: DRAFT for v2 (library Items, structs Offer/Game, events incl GameRegistered, errors incl BadGameInfo, functions incl registerGame/gameCount/getGame, goldLeftToday returns (starterLeft, rewardLeft)). Not yet implemented by WorldCore → compile will still pass (unused file) but WorldCore must `is IWorldCore` in v2.
+- sdk/abi.ts (generated by scripts/export-abi.ts), sdk/world.ts (viem client, burner, revertReason, watchEvents polling getLogs in 100-block chunks).
+- app/: Vite multi-page (index, mine, forge, battle, dashboard), src/common.ts (CONFIG from VITE_ env, burner key in localStorage 'oneworld.burner', ensureGas via funder, act() returns bool, mountHud hardcodes 30 energy / 20 pickaxe uses → update if constants change).
+- scripts/deploy.ts (writes deployments/<net>.json + app/.env.local), scripts/lumberjack.ts (ABI only; --local uses Hardhat test account #8), tools/funder.ts (--local uses Hardhat account #9).
+- hardhat.config.ts: monadTestnet chainId 10143, solc 0.8.28 cancun, optimizer 200. No sourcify config yet. Monad docs: sourcify apiUrl https://sourcify-api-monad.blockvision.org, browserUrl MonadVision; `npx hardhat verify <addr> --network monadTestnet`.
+- .claude/launch.json: "app" (vite :5173), "funder-local" (:8787). Local hardhat node was started via bash in background earlier (may be dead after compact; restart with `npx hardhat node`).
+- tsconfig: root includes artifacts/**/*.d.ts; app/tsconfig.json separate. `npx tsc -p app/tsconfig.json` and `npx tsc --noEmit -p tsconfig.json` both clean at v1.
+
+## Architecture doc (Claude Doc)
+- URL: https://claude.ai/artifact/7fm9v2qNei6bWD2d1FotNN ; container {"kind":"project","id":"36004e4f-90fc-4be8-90da-1ebd7a7bf693"}; body node bf401082-df58; tab file ea9f8f7e-98f7; diagram widget d31f63e1-7054; last rev 12.
+- Has "Kesin olanlar ve varsayımlar" table — update statuses when things become real. User wants uncertain parts clearly marked so other AIs don't treat them as fixed.
+- Open comment asks user: gold transferable or only items? (no answer yet; default = transferable for third-party contracts).
+
+## Rules to keep
+- Never enter private keys. Testnet-only keys go in .env by the user.
+- Report honestly: what was verified vs not.
+- After task: set self-tune effort/model back to default if changed (not changed so far).
