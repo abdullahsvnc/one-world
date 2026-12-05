@@ -7,6 +7,8 @@
   .games { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
   a.game { display:flex; flex-direction:column; gap:6px; text-decoration:none; color:var(--text); border-top:3px solid var(--c); transition:transform .12s, border-color .12s; }
   a.game:hover { transform:translateY(-2px); border-color:var(--c); }
+  a.game .shot { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; border:2px solid rgba(0,0,0,.45); margin-bottom:4px; background:#1b2330; }
+  a.game:hover .shot { filter:brightness(1.08); }
   a.game h3 { margin:0; font-size:20px; color:var(--c); }
   a.game .live { margin-top:auto; padding-top:8px; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
   a.game .play { color:var(--c); font-weight:700; font-size:14px; }
@@ -30,9 +32,9 @@
 <main class="home">
   <h2 class="sec">Games</h2>
   <div class="games">
-    <a class="panel game" href="./mine.html" style="--c:#f2a23c"><h3>⛏ Mine It</h3><span>Gather iron and wood. Sell them to smiths.</span><span class="live" id="g-mine">…</span><span class="play">Play →</span></a>
-    <a class="panel game" href="./forge.html" style="--c:#ff6a3d"><h3>🔥 Forge It</h3><span>Buy iron and wood, forge swords, sell them to fighters.</span><span class="live" id="g-forge">…</span><span class="play">Play →</span></a>
-    <a class="panel game" href="./td.html" style="--c:#e5484d"><h3>⚔ Forge Defense</h3><span>Guard the forge, then burn your swords on your boss.</span><span class="live" id="g-td">…</span><span class="play">Play →</span></a>
+    <a class="panel game" href="./mine.html" style="--c:#f2a23c"><img class="shot" src="./shots/mine.jpg" alt="Mine It: the island with iron hills and groves" loading="lazy" /><h3>⛏ Mine It</h3><span>Gather iron and wood. Sell them to smiths.</span><span class="live" id="g-mine">…</span><span class="play">Play →</span></a>
+    <a class="panel game" href="./forge.html" style="--c:#ff6a3d"><img class="shot" src="./shots/forge.jpg" alt="Forge It: a sword glowing on the anvil" loading="lazy" /><h3>🔥 Forge It</h3><span>Buy iron and wood, forge swords, sell them to fighters.</span><span class="live" id="g-forge">…</span><span class="play">Play →</span></a>
+    <a class="panel game" href="./td.html" style="--c:#e5484d"><img class="shot" src="./shots/td.jpg" alt="Forge Defense: knights guarding the path" loading="lazy" /><h3>⚔ Forge Defense</h3><span>Guard the forge, then burn your swords on your boss.</span><span class="live" id="g-td">…</span><span class="play">Play →</span></a>
   </div>
   <p class="loop">Iron and wood → swords → the boss pays gold → gold buys iron and wood. When the boss falls, every region refills.</p>
   <div id="others-wrap" class="panel" hidden><h2>More games on this world <span class="dim">(anyone can register one)</span></h2><div id="others"></div></div>
