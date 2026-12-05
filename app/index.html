@@ -1,15 +1,58 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>One World</title><link rel="stylesheet" href="./style.css" /></head>
+<title>One World</title><link rel="stylesheet" href="./style.css" />
+<style>
+  .home { max-width:1100px; }
+  .home h2.sec { margin:8px 0 0; font-size:13px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; }
+  .games { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
+  a.game { display:flex; flex-direction:column; gap:6px; text-decoration:none; color:var(--text); border-top:3px solid var(--c); transition:transform .12s, border-color .12s; }
+  a.game:hover { transform:translateY(-2px); border-color:var(--c); }
+  a.game h3 { margin:0; font-size:20px; color:var(--c); }
+  a.game .live { margin-top:auto; padding-top:8px; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  a.game .play { color:var(--c); font-weight:700; font-size:14px; }
+  .loop { font-size:13px; color:var(--dim); margin:0; }
+  .world { display:grid; grid-template-columns:1.2fr 1fr; gap:12px; }
+  .stats { display:flex; gap:28px; flex-wrap:wrap; margin-top:14px; }
+  .stats .big { font-size:26px; }
+  .regs { display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; margin-top:6px; }
+  .reg { display:grid; grid-template-columns:52px 1fr 34px; align-items:center; gap:8px; font-size:13px; margin:3px 0; }
+  .reg .dim { text-align:right; font-variant-numeric:tabular-nums; }
+  .reg.dry span:first-child { color:var(--bad); }
+  .hp { height:14px; }
+  #hpbar { background:var(--bad); }
+  .feed { max-height:300px; }
+  .feed .app { min-width:120px; }
+  #others div { margin:3px 0; }
+  @media (max-width:800px) { .world { grid-template-columns:1fr; } }
+</style></head>
 <body class="dash">
-<header><h1>ONE WORLD</h1><span class="tag">One economy. Independent games. No owner.</span></header>
-<main>
-  <div class="grid">
-    <a class="panel" href="./mine.html"><h2>Mine It</h2>Gather iron and wood. Sell to smiths.</a>
-    <a class="panel" href="./forge.html"><h2>Forge It</h2>Buy iron, forge swords and pickaxes.</a>
-    <a class="panel" href="./td.html"><h2>Forge Defense</h2>Guard the forge, then burn swords on the world boss.</a>
-    <a class="panel" href="./dashboard.html"><h2>World Dashboard</h2>Live economy across every app.</a>
+<header><h1>ONE WORLD</h1><span class="tag">One economy. Independent games. No owner.</span><span id="contract" class="dim" style="margin-left:auto;font-size:13px"></span></header>
+<main class="home">
+  <h2 class="sec">Games</h2>
+  <div class="games">
+    <a class="panel game" href="./mine.html" style="--c:#f2a23c"><h3>⛏ Mine It</h3><span>Gather iron and wood. Sell them to smiths.</span><span class="live" id="g-mine">…</span><span class="play">Play →</span></a>
+    <a class="panel game" href="./forge.html" style="--c:#ff6a3d"><h3>🔥 Forge It</h3><span>Buy iron and wood, forge swords, sell them to fighters.</span><span class="live" id="g-forge">…</span><span class="play">Play →</span></a>
+    <a class="panel game" href="./td.html" style="--c:#e5484d"><h3>⚔ Forge Defense</h3><span>Guard the forge, then burn your swords on the world boss.</span><span class="live" id="g-td">…</span><span class="play">Play →</span></a>
   </div>
-  <p class="dim">Each game talks only to the public WorldCore contract. Any developer can build another one without asking us.</p>
+  <p class="loop">Iron and wood → swords → the boss pays gold → gold buys iron and wood. When the boss falls, every region refills.</p>
+  <div id="others-wrap" class="panel" hidden><h2>More games on this world <span class="dim">(anyone can register one)</span></h2><div id="others"></div></div>
+
+  <h2 class="sec">World · live from the chain</h2>
+  <div class="world">
+    <section class="panel" id="boss">
+      <h2 id="boss-title">World boss</h2>
+      <div class="bar hp"><i id="hpbar"></i></div>
+      <p id="hp" class="dim" style="margin:6px 0 0"></p>
+      <div class="stats">
+        <div><div class="big" id="w-reward">…</div><span class="dim">reward gold left today</span></div>
+        <div><div class="big" id="w-starter">…</div><span class="dim">starter gold left for new players</span></div>
+      </div>
+      <h2 style="margin-top:18px">Regions</h2>
+      <div class="regs"><div id="reg-iron"></div><div id="reg-wood"></div></div>
+    </section>
+    <section class="panel"><h2>Live feed</h2><div class="feed" id="feed"><div class="empty dim">Waiting for the first action…</div></div>
+      <p class="dim" style="margin:10px 0 0;font-size:13px"><a href="./dashboard.html">Full dashboard →</a></p></section>
+  </div>
 </main>
+<script type="module" src="./src/home.ts"></script>
 </body></html>
