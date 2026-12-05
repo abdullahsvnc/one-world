@@ -45,6 +45,21 @@
 - Default prices: iron/wood 1, sword 16 (sim). 
 - NOT DONE: per-function gas limits (needs testnet measurement after deploy; Monad cold access costs differ from Hardhat), fallback RPC in SDK, BountyBoard UI (none; contract + tests only).
 
+## TESTNET DEPLOYMENT (live, verified)
+- WorldCore 0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14 (block 85502917), BountyBoard 0xeab8e0496b34f0d44b2276a754e4ae7d6c1ea12b. Verified exact on MonadVision (Sourcify) AND Monadscan (via devnads /v1/verify). deployments/monadTestnet.json, app/.env.production.
+- Games NOT registered yet (registry is permanent; waiting for a public APP_URL): `APP_URL=... npx hardhat run scripts/register-games.ts --network monadTestnet`.
+- Real testnet gas: first gather 205k, gather 80-89k, craft 95k, attackBoss 121k, createOffer 151k; estimate == used, so SDK uses estimate as exact limit (no buffer). ~0.01 MON/action. Drip now 0.5 MON.
+- Monad quirks hit: (1) hardhat-viem sendDeploymentTransaction fails (getTransaction null while pending) -> deploy.ts uses raw deploy + receipt; WORLD_ADDRESS env reuses an existing world. (2) Public RPCs (testnet-rpc.monad.xyz, monadinfra) returned 429 to our IP quickly; Ankr OK. SDK + funder now use viem fallback [ankr, monad, monadinfra] and multicall batching for reads. (3) funder bug fixed: failed send no longer marks address as served.
+- Browser e2e ON TESTNET passed: drip 0.5 MON -> 12 iron + 3 wood -> sword -> boss 5475->5450 (+16 gold) -> dashboard correct.
+- OPEN: hosting (app + funder need public URLs for phones/QR); funder MON budget (~15 MON for 30 players; funder has ~0.5 MON now).
+
+## Testnet wallets + gas economics (2026-12-05)
+- scripts/new-wallets.ts created deployer 0xf7FeE4FFABDD9fc4A893B825556624d81163080a and funder 0x95d64654Cf4A631d47959C315d380d72d023d408 (keys only in git-ignored .env). Each got 1 MON from devnads faucet API.
+- devnads Agents API (https://devnads.com/agents, community site, source github.com/portdeveloper/monad-agents-api): POST https://agents.devnads.com/v1/faucet {chainId:10143,address} = 1 MON; limits 10/day/address, 50/day/IP, 200/day/ASN. Also /v1/verify (Sourcify + Monadscan in one call) = fallback to hardhat verify.
+- VERIFIED: an EOA with <10 MON can send value (funder 1 MON -> 0.01 MON transfer succeeded). Reserve rule does not block the funder.
+- Testnet base fee 100 gwei (+2 priority) => ~102 gwei. Local gas: first gather 178k, gather 50-72k, craft 70k, createOffer 125k, buy(first) 148k, attackBoss 94k, registerGame 117k (scripts/measure-gas.ts). => ~0.005-0.018 MON per action; Monad cold access may be higher.
+- CONSEQUENCE: FUNDER_DRIP_MON 0.05 = only ~5-8 actions per player. Need ~0.5 MON per player (~60 actions) => 30 players ~15 MON. Sources: devnads faucet (10/day/address), faucet.monad.xyz, organizers.
+
 ## Research findings (agents done)
 - Monad: charges GAS LIMIT (verified docs) -> SDK must set tight per-function gas (measure + ~15%). 300 ms blocks, finality 2 blocks. getLogs testnet limit undocumented -> keep 100-block chunks. Public RPC 20 rps (per IP unknown) -> fallback RPCs rpc-testnet.monadinfra.com, rpc.ankr.com/monad_testnet. Reserve balance 10 MON rule: test a burner with ~0.1 MON before demo (unverified behaviour). Nonces: track locally (viem nonceManager). Verify: sourcify apiUrl https://sourcify-api-monad.blockvision.org, browserUrl https://monadvision.com, bytecodeHash "ipfs". Hot slots (boss hp, budgets, nextOfferId) only cause re-execution, still correct.
 - Token: ERC-1155 recommended over 6909 (wallet/explorer display of 6909 unproven). Never ask setApprovalForAll in our UIs; push with data.

@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "app", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "app", "--port", "5173", "--strictPort"], "port": 5173 },
-    { "name": "funder-local", "runtimeExecutable": "npx", "runtimeArgs": ["tsx", "tools/funder.ts", "--local"], "port": 8787 }
+    { "name": "funder-local", "runtimeExecutable": "npx", "runtimeArgs": ["tsx", "tools/funder.ts", "--local"], "port": 8787 },
+    { "name": "funder-monad", "runtimeExecutable": "npx", "runtimeArgs": ["tsx", "tools/funder.ts"], "port": 8787 }
   ]
 }

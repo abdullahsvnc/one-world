@@ -17,6 +17,13 @@ const config: HardhatUserConfig = {
       accounts: pk ? [pk] : [],
     },
   },
+  // Source verification on MonadVision via Sourcify (docs.monad.xyz/guides/verify-smart-contract/hardhat)
+  sourcify: {
+    enabled: true,
+    apiUrl: "https://sourcify-api-monad.blockvision.org",
+    browserUrl: "https://testnet.monadvision.com",
+  },
+  etherscan: { enabled: false },
 };
 
 export default config;

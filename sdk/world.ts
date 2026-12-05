@@ -5,6 +5,7 @@ import {
   ContractFunctionRevertedError,
   createPublicClient,
   createWalletClient,
+  fallback,
   http,
   nonceManager,
   type Address,
@@ -37,6 +38,23 @@ export function chainFor(name: WorldConfig["chain"]): Chain {
   return name === "monad" ? monadTestnet : hardhat;
 }
 
+/**
+ * Public Monad testnet RPCs, tried in order; viem moves to the next one on errors such as 429.
+ * Ankr first: 300 req / 10 s per IP vs ~20 req/s on the others (docs.monad.xyz/developer-essentials/testnets).
+ * Measured 2026-12-05: the other two returned 429 to our IP after a deploy + one page session.
+ */
+export const MONAD_TESTNET_RPCS = [
+  "https://rpc.ankr.com/monad_testnet",
+  "https://testnet-rpc.monad.xyz",
+  "https://rpc-testnet.monadinfra.com",
+];
+
+export function transportFor(cfg: Pick<WorldConfig, "chain" | "rpcUrl">) {
+  if (cfg.rpcUrl) return http(cfg.rpcUrl);
+  if (cfg.chain === "monad") return fallback(MONAD_TESTNET_RPCS.map((u) => http(u, { retryCount: 1 })));
+  return http();
+}
+
 /** Turns a revert into a short reason such as "NotEnoughEnergy". */
 export function revertReason(e: unknown): string {
   if (e instanceof BaseError) {
@@ -49,8 +67,9 @@ export function revertReason(e: unknown): string {
 
 export function createWorld(cfg: WorldConfig) {
   const chain = chainFor(cfg.chain);
-  const transport = http(cfg.rpcUrl);
-  const pub = createPublicClient({ chain, transport, pollingInterval: 500 });
+  const transport = transportFor(cfg);
+  // multicall batching: reads made in the same tick (e.g. the HUD) go out as ONE eth_call via Multicall3
+  const pub = createPublicClient({ chain, transport, pollingInterval: 500, batch: { multicall: true } });
   const account = cfg.privateKey ? privateKeyToAccount(cfg.privateKey, { nonceManager }) : undefined;
   const wallet = account ? createWalletClient({ chain, transport, account }) : undefined;
   const base = { address: cfg.address, abi: worldAbi } as const;
@@ -60,9 +79,11 @@ export function createWorld(cfg: WorldConfig) {
   /** Sends a tx and returns at once; `done` resolves when it is mined (or rejects with a revert). */
   async function send(functionName: any, args: readonly unknown[]) {
     if (!wallet || !account) throw new Error("read-only world client");
-    // simulate first: a rule violation fails here, before any gas is spent
-    const { request } = await pub.simulateContract({ ...base, functionName, args, account } as any);
-    const hash = await wallet.writeContract(request as any);
+    // One estimate does two jobs: a rule violation reverts here (decoded reason, no gas spent),
+    // and the result becomes the exact gas limit. Monad bills the LIMIT, so we add no buffer.
+    // Measured on testnet: estimate == used for every action (scripts/measure-gas-testnet.ts).
+    const gas = await pub.estimateContractGas({ ...base, functionName, args, account } as any);
+    const hash = await wallet.writeContract({ ...base, functionName, args, gas, account, chain } as any);
     const done = pub.waitForTransactionReceipt({ hash }).then((r) => {
       if (r.status !== "success") throw new Error("transaction reverted");
       return r;

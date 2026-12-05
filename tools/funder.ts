@@ -6,6 +6,7 @@ import http from "http";
 import { createPublicClient, createWalletClient, http as rpc, isAddress, parseEther, type Address, type Hex } from "viem";
 import { privateKeyToAccount, nonceManager } from "viem/accounts";
 import { hardhat, monadTestnet } from "viem/chains";
+import { transportFor } from "../sdk/world";
 
 const local = process.argv.includes("--local");
 const chain = local ? hardhat : monadTestnet;
@@ -16,10 +17,11 @@ const pk = (local
 if (!pk) throw new Error("FUNDER_PRIVATE_KEY missing in .env");
 
 const account = privateKeyToAccount(pk, { nonceManager });
-const transport = rpc(local ? "http://127.0.0.1:8545" : process.env.MONAD_RPC_URL);
+// Testnet: Ankr first, then the other public RPCs (one of them rate-limiting us must not stop drips).
+const transport = local ? rpc("http://127.0.0.1:8545") : transportFor({ chain: "monad" });
 const pub = createPublicClient({ chain, transport });
 const wallet = createWalletClient({ chain, transport, account });
-const DRIP = parseEther(process.env.FUNDER_DRIP_MON ?? "0.05");
+const DRIP = parseEther(process.env.FUNDER_DRIP_MON ?? "0.5");
 const PORT = Number(process.env.FUNDER_PORT ?? 8787);
 const MAX_DRIPS = Number(process.env.FUNDER_MAX_DRIPS ?? 300); // hard stop for the whole event
 
@@ -44,7 +46,13 @@ const server = http.createServer(async (req, res) => {
       if (served.size >= MAX_DRIPS) throw new Error("drip budget used up");
       if ((await pub.getBalance({ address: address as Address })) >= DRIP) throw new Error("already has gas");
       served.add(key);
-      const hash = await wallet.sendTransaction({ to: address as Address, value: DRIP });
+      let hash: Hex;
+      try {
+        hash = await wallet.sendTransaction({ to: address as Address, value: DRIP });
+      } catch (e) {
+        served.delete(key); // a failed send must not block this player forever
+        throw e;
+      }
       console.log("drip", address, hash);
       res.end(JSON.stringify({ hash }));
     } catch (e) {

@@ -67,7 +67,7 @@ npm run lumberjack -- --local    # isteğe bağlı: 4. uygulama (ABI-only bot)
 | Zaman | Ne |
 |---|---|
 | Şimdi | Arayüz ve ABI donmuş. Yerelde çalışmaya başlayın. |
-| ~2:15 | Monad testnet deploy. `app/.env.local` testnet adresiyle paylaşılır. |
+| ✅ yapıldı | Monad testnet deploy. WorldCore `0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14`, BountyBoard `0xeab8e0496b34f0d44b2276a754e4ae7d6c1ea12b` (iki explorer'da doğrulandı). Testnet'e bağlanmak için `app/.env.local` dosyasını silin; `app/.env.production` değerlerini `.env.local`'e kopyalayın. |
 | ~2:45 | Demo provası: dashboard + 3 oyun + bot + hileli kopya. |
 
 ## 8. Henüz kesin olmayanlar (AI'lar bunlara bağlı kalmasın)
