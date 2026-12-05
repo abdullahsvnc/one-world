@@ -1,16 +1,103 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Mine It</title><link rel="stylesheet" href="./style.css" /></head>
+<html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Mine It · One World</title>
+<link rel="stylesheet" href="./style.css" />
+<style>
+  /* Page-local styles: style.css is shared, so Mine It keeps its own look here. */
+  :root { --ink:#2f2312; --parch:#f6e6b0; --parch-d:#e7cf8a; --gold:#ffd35c; }
+  body.mine { --accent:#ffb347; background:#1f3a4d; color:#f6e3b4; font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; }
+  body.mine header { background:linear-gradient(#4a3019,#3a2616); border-bottom:3px solid #1f140a; }
+  body.mine header h1 { color:var(--gold); text-shadow:0 2px 0 var(--ink); font-weight:900; }
+  body.mine header .tag, body.mine .back, body.mine #hud .addr { color:#d9c28a; }
+  body.mine .back { border-color:#8a5a2e; }
+  .stage { max-width:1100px; margin:14px auto 28px; padding:0 14px; display:grid; gap:12px; }
+  .wrap { position:relative; border:4px solid var(--ink); border-radius:16px; overflow:hidden; background:#8fd3f0;
+          box-shadow:0 0 0 3px #8a5a2e, 0 14px 40px rgba(0,0,0,.5); }
+  canvas#c { display:block; width:100%; aspect-ratio:16/9; touch-action:manipulation; }
+
+  /* overlay: labels, floats, stats */
+  .ov { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .lab { position:absolute; left:0; top:0; display:grid; justify-items:center; gap:2px; font-weight:900; white-space:nowrap; }
+  .lab .nm { font-size:clamp(9px,1.3vw,13px); color:#fff3d0; background:rgba(47,35,18,.82); border-radius:8px; padding:1px 8px; }
+  .lab .mbar { width:clamp(46px,7vw,76px); height:clamp(6px,.9vw,9px); border-radius:6px; background:var(--ink); padding:1px; }
+  .lab .mbar i { display:block; height:100%; width:100%; border-radius:5px; background:linear-gradient(#ffe27a,#f0a81f); transition:width .5s; }
+  .lab .pend { font-size:clamp(10px,1.4vw,14px); color:#ffe27a; -webkit-text-stroke:3px var(--ink); paint-order:stroke fill; min-height:1em; }
+  .lab.empty .nm { background:rgba(120,40,30,.9); }
+  .fl { position:absolute; transform:translate(-50%,-50%); font-weight:900; font-size:clamp(14px,2.4vw,26px); white-space:nowrap;
+        -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; animation:rise 1.5s ease-out forwards; }
+  .fl.good { color:#ffe27a; } .fl.bad { color:#ff8a7a; } .fl.other { color:#cfe9ff; font-size:clamp(11px,1.6vw,16px); }
+  @keyframes rise { 0% { opacity:0; transform:translate(-50%,-20%) scale(.6); } 15% { opacity:1; transform:translate(-50%,-60%) scale(1.15); }
+                    100% { opacity:0; transform:translate(-50%,-260%) scale(1); } }
+  .stats { position:absolute; top:10px; left:10px; right:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:flex-start; }
+  .woodbar { display:flex; align-items:center; gap:clamp(8px,1.6vw,18px); padding:5px clamp(8px,1.4vw,16px); border-radius:10px; border:3px solid var(--ink);
+             background:linear-gradient(#9a6a38,#6c4421); box-shadow:inset 0 0 0 2px #b58350, 0 3px 0 rgba(0,0,0,.35); font-weight:900; }
+  .woodbar .it { display:flex; align-items:center; gap:6px; font-size:clamp(11px,1.7vw,19px); color:#ffe27a; text-shadow:0 2px 0 var(--ink); font-variant-numeric:tabular-nums; }
+  .stam { display:grid; gap:2px; }
+  .stam .track { width:clamp(80px,16vw,170px); height:clamp(9px,1.4vw,14px); border-radius:8px; background:var(--ink); padding:2px; }
+  .stam .fill { height:100%; border-radius:6px; background:linear-gradient(#8ff0a4,#2fae56); transition:width .25s; }
+  .stam.low .fill { background:linear-gradient(#ff9a8a,#e5484d); }
+  .stam small { font-size:clamp(8px,1.1vw,11px); color:#fff3d0; letter-spacing:.04em; }
+  .mute { pointer-events:auto; margin-left:auto; }
+  .hint { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); font-weight:900; font-size:clamp(10px,1.5vw,15px); color:#fff3d0;
+          background:rgba(47,35,18,.8); border-radius:10px; padding:4px 12px; white-space:nowrap; transition:opacity .6s; }
+  .banner { position:absolute; left:50%; top:42%; transform:translate(-50%,-50%) scale(.8); text-align:center; opacity:0; width:90%; transition:opacity .4s, transform .4s; }
+  .banner.on { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  .banner b { display:block; font-size:clamp(24px,5.5vw,56px); color:#ffe9b0; -webkit-text-stroke:7px var(--ink); paint-order:stroke fill; }
+  .banner span { display:block; font-size:clamp(12px,2vw,20px); color:#fff3d0; font-weight:900; text-shadow:0 2px 0 var(--ink); }
+
+  /* buttons and parchment cards (same family as Forge Defense) */
+  body.mine button { font-family:inherit; border:3px solid var(--ink); border-radius:12px; font-weight:900; cursor:pointer;
+           background:linear-gradient(#a67342,#7a4f27); color:#fff3d0; text-shadow:0 2px 0 var(--ink); box-shadow:0 3px 0 var(--ink); padding:8px 14px; }
+  body.mine button:active { transform:translateY(2px); box-shadow:0 1px 0 var(--ink); }
+  body.mine button.cta { background:linear-gradient(#ffe27a,#f0a81f); color:#3a2208; text-shadow:0 1px 0 rgba(255,255,255,.5); }
+  body.mine button.on { background:linear-gradient(#ffe27a,#f0a81f); color:#3a2208; text-shadow:none; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+  .card { position:relative; color:#4a3418; border:6px solid #6b4423; border-radius:16px; padding:16px 20px;
+          background:linear-gradient(#f9ecbd,var(--parch-d)); box-shadow:inset 0 0 0 3px #c79a5a, 0 0 0 3px var(--ink), 0 12px 30px rgba(0,0,0,.4); }
+  .card h2 { margin:0 0 8px; font-size:24px; color:#fff3d0; -webkit-text-stroke:6px var(--ink); paint-order:stroke fill; font-weight:900; text-transform:none; letter-spacing:.02em; }
+  .card p, .card li { margin:5px 0; font-size:14px; }
+  .card ul { margin:0; padding-left:18px; }
+  .card a { color:#a1480f; font-weight:900; }
+  .card input { width:70px; background:#fff8e0; color:#3a2208; border:3px solid #6b4423; border-radius:8px; padding:6px; font:inherit; font-weight:900; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+  .note { font-size:13px; color:#7a5a30; }
+</style>
+</head>
 <body class="mine">
 <header><a class="back" href="./index.html">← Back</a><h1>⛏ Mine It</h1><span class="tag">a One World game</span><div id="hud">connecting…</div></header>
-<main>
-  <section class="panel"><h2>Iron regions</h2><div class="grid" id="iron"></div></section>
-  <section class="panel"><h2>Wood regions</h2><div class="grid" id="wood"></div></section>
-  <section class="panel"><h2>Sell on the world market</h2>
-    <div class="row">Sell <input id="amt" type="number" value="10" min="1" />
-      <select id="item"><option value="1">Iron</option><option value="2">Wood</option></select>
-      at <input id="price" type="number" value="1" min="1" /> gold each <button id="sell">List</button></div>
-  </section>
-</main>
+<div class="stage">
+  <div class="wrap">
+    <canvas id="c"></canvas>
+    <div class="ov" id="ov">
+      <div class="stats">
+        <div class="woodbar">
+          <div class="stam" id="stam"><small>STAMINA <span id="stamTxt"></span></small><div class="track"><div class="fill" id="stamFill"></div></div></div>
+          <span class="it">⛓ <span id="sIron">0</span></span>
+          <span class="it">🪵 <span id="sWood">0</span></span>
+          <span class="it">🪙 <span id="sGold">0</span></span>
+          <span class="it" title="Pickaxe uses left">⛏ <span id="sPick">–</span></span>
+        </div>
+        <button class="mute" id="mute" title="Sound on/off">🔊</button>
+      </div>
+      <div class="hint" id="hint">Tap a rock or a tree. Each swing costs 1 stamina.</div>
+      <div class="banner" id="banner"><b>Regions refilled!</b><span>Fighters beat the boss in Forge Defense</span></div>
+    </div>
+  </div>
+  <div class="cards">
+    <section class="card">
+      <h2>Sell to smiths</h2>
+      <div class="row"><button id="selIron" class="on">⛓ Iron</button><button id="selWood">🪵 Wood</button><span class="note" id="have"></span></div>
+      <div class="row">Amount <input id="amt" type="number" value="10" min="1" /> <button id="all">All</button>
+        at <input id="price" type="number" value="1" min="1" /> 🪙 each</div>
+      <div class="row"><button class="cta" id="sell">List on the world market</button></div>
+      <p class="note">Smiths buy iron and wood in <a href="./forge.html">Forge It</a> to make swords and pickaxes.</p>
+    </section>
+    <section class="card">
+      <h2>How mining works</h2>
+      <ul id="rules"></ul>
+    </section>
+  </div>
+</div>
 <script type="module" src="./src/mine.ts"></script>
 </body></html>

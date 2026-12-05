@@ -3,37 +3,124 @@
 // tx after a short pause (~48k gas for 5 clicks instead of ~243k for 5 single txs).
 import { parseEventLogs } from "viem";
 import { act, ensureGas, mountHud, playerWorld, toast } from "./common";
-import { IRON_REGIONS, RULES, WOOD_REGIONS, worldAbi } from "../../sdk/world";
+import { IRON_REGIONS, RULES, worldAbi } from "../../sdk/world";
+import { createMineScene } from "./mine3d";
 
 const world = playerWorld();
 const refreshHud = mountHud(world, document.getElementById("hud")!);
 ensureGas(world).catch((e) => toast(String(e), true));
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/* ───────── sound (WebAudio, no files) ───────── */
+
+let ac: AudioContext | null = null;
+let muted = localStorage.getItem("mine.muted") === "1";
+function audio() {
+  if (muted) return null;
+  ac ??= new AudioContext();
+  if (ac.state === "suspended") ac.resume();
+  return ac;
+}
+function tone(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, delay = 0) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + delay;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t); o.stop(t + dur);
+}
+function noise(dur: number, vol: number, freq: number, q: number) {
+  const a = audio();
+  if (!a) return;
+  const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
+  g.gain.setValueAtTime(vol, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+  s.connect(f).connect(g).connect(a.destination);
+  s.start();
+}
+const sfx = {
+  clink() { tone(1500 + Math.random() * 300, 0.14, "triangle", 0.13, 900); tone(2900, 0.06, "sine", 0.05); noise(0.05, 0.1, 3200, 1); },
+  chop() { noise(0.13, 0.3, 520, 0.9); tone(170, 0.1, "sine", 0.2, 90); },
+  coin() { tone(988, 0.08, "square", 0.05); tone(1319, 0.18, "square", 0.05, undefined, 0.07); },
+  nope() { tone(200, 0.16, "sawtooth", 0.06, 120); },
+  fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, "square", 0.05, undefined, i * 0.1)); },
+};
+const muteBtn = $("mute");
+const showMute = () => (muteBtn.textContent = muted ? "🔇" : "🔊");
+showMute();
+muteBtn.onclick = () => { muted = !muted; localStorage.setItem("mine.muted", muted ? "1" : "0"); showMute(); };
+
+/* ───────── scene ───────── */
+
+const isWood = (r: number) => r >= IRON_REGIONS.length;
+const scene = createMineScene($<HTMLCanvasElement>("c"), $("ov"), {
+  region: (i) => click(i),
+  impact: (_i, wood) => (wood ? sfx.chop() : sfx.clink()),
+});
+const labelParts = scene.labels.map((el, i) => {
+  const nm = document.createElement("span"); nm.className = "nm";
+  nm.textContent = isWood(i) ? `🌲 Grove ${i - IRON_REGIONS.length + 1}` : `⛰ Iron hill ${i + 1}`;
+  const bar = document.createElement("div"); bar.className = "mbar";
+  const fill = document.createElement("i"); bar.appendChild(fill);
+  const pend = document.createElement("span"); pend.className = "pend";
+  el.append(nm, bar, pend);
+  return { el, fill, pend };
+});
+
+/* ───────── energy (predicted locally, corrected from chain) ───────── */
 
 const FLUSH_AFTER_MS = 1500; // idle time before the clicks on a region are sent
 const pending = new Map<number, number>(); // region -> clicks not sent yet
+const inflight = new Map<number, number>(); // region -> clicks in the tx being mined
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
-let energyHint = RULES.ENERGY_CAP; // last on-chain energy, minus clicks queued since
-const rocks: HTMLElement[] = [];
+let energyHint: number = RULES.ENERGY_CAP; // last on-chain energy, minus clicks queued since
 
+function showStamina() {
+  const e = Math.max(0, energyHint);
+  $("stamTxt").textContent = `${e}/${RULES.ENERGY_CAP}`;
+  $("stamFill").style.width = `${(e / RULES.ENERGY_CAP) * 100}%`;
+  $("stam").classList.toggle("low", e <= 3);
+}
 async function readEnergy() {
   const e = await world.read.energy().catch(() => null);
   if (e !== null) energyHint = e - [...pending.values()].reduce((a, b) => a + b, 0);
+  showStamina();
 }
 readEnergy();
 setInterval(readEnergy, RULES.ENERGY_REGEN_SECONDS * 1000);
 
-function float(el: HTMLElement, text: string, ms = 900) {
-  const f = document.createElement("span");
-  f.className = "float";
-  f.textContent = text;
-  el.appendChild(f);
-  setTimeout(() => f.remove(), ms);
+function showPending(region: number) {
+  const n = (pending.get(region) ?? 0) + (inflight.get(region) ?? 0);
+  labelParts[region].pend.textContent = n ? `×${n} sending…` : "";
 }
 
-function showPending(region: number) {
-  const n = pending.get(region) ?? 0;
-  const b = rocks[region].querySelector(".pending") as HTMLElement;
-  b.textContent = n ? `×${n} sending…` : "";
+/* ───────── gather: batch clicks per region into one tx ───────── */
+
+let hinted = false;
+function click(region: number) {
+  if (!hinted) { hinted = true; $("hint").style.opacity = "0"; }
+  if (energyHint <= 0) {
+    scene.float(region, `⚡ 0 · +1 every ${RULES.ENERGY_REGEN_SECONDS}s`, "bad");
+    sfx.nope();
+    return;
+  }
+  energyHint--;
+  showStamina();
+  pending.set(region, (pending.get(region) ?? 0) + 1);
+  showPending(region);
+  scene.swing(region);
+  if (energyHint <= 0) return flush(region); // nothing more to collect
+  clearTimeout(timers.get(region));
+  timers.set(region, setTimeout(() => flush(region), FLUSH_AFTER_MS));
 }
 
 // Flushes run one at a time, so each one sees the energy left by the previous one.
@@ -47,9 +134,10 @@ function flush(region: number) {
     const energy = await world.read.energy().catch(() => clicks);
     const n = Math.min(clicks, energy);
     pending.delete(region);
+    if (n < clicks) toast(`Out of energy: ${clicks - n} swing(s) not sent`, true);
+    if (!n) return showPending(region);
+    inflight.set(region, n);
     showPending(region);
-    if (n < clicks) toast(`Out of energy: ${clicks - n} click(s) not sent`, true);
-    if (!n) return;
     let amount = 0;
     const ok = await act(
       "Gather",
@@ -65,50 +153,106 @@ function flush(region: number) {
       },
       refreshHud,
     );
-    const wood = region >= IRON_REGIONS.length;
-    float(rocks[region], ok ? `+${amount} ${wood ? "🪵" : "⛓"}` : "✖", 1500);
-    await readEnergy();
-    refreshRegions();
-  });
-}
-
-function rock(region: number, wood: boolean) {
-  const el = document.createElement("div");
-  el.className = `rock${wood ? " wood" : ""}`;
-  el.innerHTML = `<b>Region ${region}</b><small class="pending" style="color:var(--accent);min-height:1em"></small><div class="bar"><i></i></div><small class="dim res"></small>`;
-  el.onclick = () => {
-    if (energyHint <= 0) {
-      float(el, "⚡0");
-      return;
-    }
-    energyHint--;
-    pending.set(region, (pending.get(region) ?? 0) + 1);
+    inflight.delete(region);
     showPending(region);
-    float(el, "⛏", 500);
-    if (energyHint <= 0) return flush(region); // nothing more to collect
-    clearTimeout(timers.get(region));
-    timers.set(region, setTimeout(() => flush(region), FLUSH_AFTER_MS));
-  };
-  return el;
-}
-
-for (const r of IRON_REGIONS) document.getElementById("iron")!.appendChild((rocks[r] = rock(r, false)));
-for (const r of WOOD_REGIONS) document.getElementById("wood")!.appendChild((rocks[r] = rock(r, true)));
-
-async function refreshRegions() {
-  const res = await world.read.regions().catch(() => null);
-  if (!res) return;
-  res.forEach((v, i) => {
-    (rocks[i].querySelector(".bar > i") as HTMLElement).style.width = `${(v / RULES.REGION_MAX_RESERVE) * 100}%`;
-    rocks[i].querySelector(".res")!.textContent = `${v} / ${RULES.REGION_MAX_RESERVE} left`;
+    if (ok) {
+      scene.float(region, `+${amount} ${isWood(region) ? "🪵 wood" : "⛓ iron"}`, "good");
+      sfx.coin();
+    } else scene.float(region, "✖", "bad");
+    await readEnergy();
+    refreshWorld();
   });
 }
-refreshRegions();
-setInterval(refreshRegions, 2000);
 
-document.getElementById("sell")!.onclick = () => {
-  const amt = Number((document.getElementById("amt") as HTMLInputElement).value);
-  const item = Number((document.getElementById("item") as HTMLSelectElement).value);
-  const price = Number((document.getElementById("price") as HTMLInputElement).value);
-  act("List", () => world.createOffer(item, amt, price), refreshHud).then((ok) => ok && toast("Listed on the world market"));
+/* ───────── world state: reserves, inventory, pickaxe ───────── */
+
+let inv = { iron: 0, wood: 0 };
+async function refreshWorld() {
+  const [res, me, wear] = await Promise.all([
+    world.read.regions().catch(() => null),
+    world.read.inventory().catch(() => null),
+    world.read.pickaxeWear().catch(() => null),
+  ]);
+  res?.forEach((v, i) => {
+    const frac = v / RULES.REGION_MAX_RESERVE;
+    scene.setReserve(i, frac);
+    labelParts[i].fill.style.width = `${frac * 100}%`;
+    labelParts[i].el.title = `${v} / ${RULES.REGION_MAX_RESERVE} left`;
+  });
+  if (me) {
+    inv = { iron: me.iron, wood: me.wood };
+    $("sIron").textContent = String(me.iron);
+    $("sWood").textContent = String(me.wood);
+    $("sGold").textContent = String(me.gold);
+    $("sPick").textContent = me.pickaxe && wear !== null ? `${RULES.PICKAXE_DURABILITY - wear}` : "none";
+    showHave();
+  }
+}
+refreshWorld();
+setInterval(refreshWorld, 2000);
+
+/* ───────── shared world events ───────── */
+
+const me = world.player!.toLowerCase();
+let bannerTimer: ReturnType<typeof setTimeout> | undefined;
+world.watchEvents((logs) => {
+  for (const l of logs) {
+    if (l.eventName === "BossDefeated") {
+      scene.refill();
+      sfx.fanfare();
+      $("banner").classList.add("on");
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => $("banner").classList.remove("on"), 3500);
+      toast("Regions refilled by fighters");
+      refreshWorld();
+    } else if (l.eventName === "Gathered" && String(l.args.player).toLowerCase() !== me) {
+      const r = Number(l.args.region);
+      scene.burst(r);
+      scene.float(r, `another miner +${l.args.amount}`, "other");
+    } else if (l.eventName === "ToolBroken" && String(l.args.player).toLowerCase() === me) {
+      toast("Your pickaxe broke. Smiths make new ones in Forge It.", true);
+    }
+  }
+});
+
+/* ───────── sell panel ───────── */
+
+let item = 1; // 1 = iron, 2 = wood (WorldCore item ids)
+function showHave() {
+  $("have").textContent = `You have ${item === 1 ? `⛓ ${inv.iron}` : `🪵 ${inv.wood}`}`;
+}
+function pickItem(i: number) {
+  item = i;
+  $("selIron").classList.toggle("on", i === 1);
+  $("selWood").classList.toggle("on", i === 2);
+  showHave();
+}
+$("selIron").onclick = () => pickItem(1);
+$("selWood").onclick = () => pickItem(2);
+$("all").onclick = () => { $<HTMLInputElement>("amt").value = String(item === 1 ? inv.iron : inv.wood); };
+$("sell").onclick = () => {
+  const amt = Number($<HTMLInputElement>("amt").value);
+  const price = Number($<HTMLInputElement>("price").value);
+  if (!(amt > 0) || !(price > 0)) return toast("Enter an amount and a price above 0", true);
+  act("List", () => world.createOffer(item, amt, price), refreshHud).then((ok) => {
+    if (!ok) return;
+    toast("Listed on the world market");
+    sfx.coin();
+    refreshWorld();
+  });
 };
+
+/* ───────── rules card: every number comes from RULES ───────── */
+
+const rules = [
+  `Each swing costs 1 ⚡. Stamina refills +1 every ${RULES.ENERGY_REGEN_SECONDS}s, up to ${RULES.ENERGY_CAP}.`,
+  `A swing gives ${RULES.BASE_YIELD}. A pickaxe makes it ${RULES.PICKAXE_YIELD} on iron hills, for ${RULES.PICKAXE_DURABILITY} swings.`,
+  `Each region holds ${RULES.REGION_MAX_RESERVE} and regrows 1 every ${RULES.REGION_REGEN_SECONDS}s. Other miners share it.`,
+  `Quick swings on one region go out as one transaction.`,
+  `When fighters beat the boss in Forge Defense, every region refills.`,
+];
+for (const r of rules) {
+  const li = document.createElement("li");
+  li.textContent = r;
+  $("rules").appendChild(li);
+}

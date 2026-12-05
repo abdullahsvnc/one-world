@@ -23,3 +23,4 @@ Checks before push: npm test, npx tsc --noEmit -p app/tsconfig.json, npx tsc --n
 - Live site: https://one-world-ten.vercel.app (Vercel deploys main on push). Push to main directly is OK for the core team (user approved pushing main this session).
 - Deadline: ~1 hour from 2026-12-05 ~12:40 UTC. Balancing is postponed; main features first.
 - Friend (Arkadas 1) builds Forge It on feat/forge-game; do not touch forge/td files.
+- 2026-12-05: Mine It rebuilt (app/mine.html, app/src/mine.ts, app/src/mine3d.ts). Tested on a local Hardhat node: 5 swings = 1 gatherBatch tx (nonce +1), yield float from receipt, listing works. Not tested: BossDefeated banner (needs a boss kill). Next: balancing, then polish.
