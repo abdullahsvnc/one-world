@@ -106,6 +106,9 @@
 - Report honestly: what was verified vs not.
 - After task: set self-tune effort/model back to default if changed (not changed so far).
 
+## Pitch Q&A (user-approved answers)
+- docs/jury-qa.md holds approved jury answers. First one: "isn't paying a fee for every click unrealistic?" (demo is all on-chain on purpose; real product = only ownership changes on-chain, paid by trade commission; player never sees a fee; batching keeps rules enforced; open weakness: demand for cross-game ownership not proven).
+
 ## REMINDER before production / demo: fund the funder (user decision 2026-12-05)
 - User decided: request testnet MON near the production stage, not now. REMIND THE USER before going live / before the demo.
 - QR flow: scan QR -> site makes a burner wallet -> funder drips MON -> player plays. Cost is per TX, not per click (v2.1 batches clicks): ~0.0075-0.018 MON per tx; 5 clicks in Mine It = 1 tx ~0.008 MON.
