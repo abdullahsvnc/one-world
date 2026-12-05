@@ -54,16 +54,17 @@
 - Browser e2e on testnet: 5 clicks on region 0 -> ONE Gathered event (15 iron), energy 20 -> 15, +40 starter gold.
 - New script: scripts/verify-monadscan.ts (devnads /v1/verify, reads deployments/monadTestnet.json). Sourcify: `npx hardhat verify --network monadTestnet <addr> [world]`.
 
-## Hosting (in progress)
-- Decision: Vercel for app + gas drip as Vercel function api/drip.ts (same origin /api/drip) instead of laptop+tunnel (no tunnel tool installed, quick-tunnel URL changes per run, laptop dependency). vercel.json: npm ci, npm run build, output app/dist. app/.env.production: VITE_FUNDER_URL=/api.
-- Drip rule (stateless): send FUNDER_DRIP_MON (0.5) only if balance < FUNDER_REFILL_BELOW_MON (0.1); client asks when < 0.05 MON. Nonce-collision retry x3. Drain by many fresh wallets possible (testnet MON only). Tested locally via harness: 405/400/200 OK.
-- USER STEPS: Vercel -> Add New Project -> import abdullahsvnc/one-world -> env FUNDER_PRIVATE_KEY (copy from local .env, testnet-only), FUNDER_DRIP_MON=0.5 -> Deploy. Then give us the URL -> `APP_URL=<url> npx hardhat run scripts/register-games.ts --network monadTestnet` (use MONAD_RPC_URL=https://rpc.ankr.com/monad_testnet).
-- Funder balance 3.47 MON (~6 drips). devnads faucet flagged "suspicious activity" after 3 rapid requests: get more MON from organizers / faucet.monad.xyz.
+## Hosting (LIVE 2026-12-05): https://one-world-ten.vercel.app/
+- Vercel project imported by the user from abdullahsvnc/one-world (auto-deploys main). App + gas drip function api/drip.ts on the same origin (/api/drip). FUNDER_PRIVATE_KEY set in Vercel env.
+- Drip rule (stateless): send FUNDER_DRIP_MON only if balance < FUNDER_REFILL_BELOW_MON (0.1); client asks when < 0.05 MON. Drain by many fresh wallets is possible (testnet MON only).
+- Live checks passed: GET /api/drip 405, bad address 400; bundle uses world 0x2914...; fresh burner -> drip 200 -> 4 iron clicks = 1 tx (12 iron) + 1 wood -> sword -> boss 5475->5450 (+16 gold) -> dashboard shows feed + 3 games.
+- Games REGISTERED on the v2.1 world (ids 0-2, by deployer): Mine It / Forge It / The Great Forge at https://one-world-ten.vercel.app/<page>.html. scripts/register-games.ts now skips URLs already registered.
+- Funder 8.37 MON, deployer 0.14 MON after a 0.1 top-up from the funder (2026-12-05).
+- After a fresh pre-demo redeploy: commit new app/.env.production (Vercel rebuilds), then re-run register-games.ts against the new world.
 
 ## TESTNET DEPLOYMENT (live, verified)
 - v2.1.0: WorldCore 0x291485b3920a935487622d49c8d008b078b504e4 (block 85508743), BountyBoard 0xa70e23d208a37c9df06b5899439240971881e4a4. Verified on MonadVision (Sourcify full match) AND Monadscan (devnads). deployments/monadTestnet.json, app/.env.production updated.
 - Old v2.0.0 world 0x2c3b2183e971d7e6d7817019cdcb28a9ec2a7a14 is abandoned (still on chain, nothing points to it).
-- Games NOT registered yet (registry is permanent; waiting for a public APP_URL): `APP_URL=... npx hardhat run scripts/register-games.ts --network monadTestnet`.
 - Deploy cost: WorldCore 3.18M gas + BountyBoard 0.85M gas = ~0.41 MON. Deployer now ~0.04 MON: top it up (e.g. from the funder) before the pre-demo fresh redeploy.
 - Monad quirks hit: (1) hardhat-viem sendDeploymentTransaction fails (getTransaction null while pending) -> deploy.ts uses raw deploy + receipt; WORLD_ADDRESS env reuses an existing world. (2) Public RPCs (testnet-rpc.monad.xyz, monadinfra) returned 429 to our IP quickly; Ankr OK. SDK + funder now use viem fallback [ankr, monad, monadinfra] and multicall batching for reads. (3) funder bug fixed: failed send no longer marks address as served.
 - Browser e2e ON TESTNET passed: drip 0.5 MON -> 12 iron + 3 wood -> sword -> boss 5475->5450 (+16 gold) -> dashboard correct.
@@ -112,3 +113,4 @@
 - Funder address: 0x95d64654Cf4A631d47959C315d380d72d023d408 (3.47 MON on 2026-12-05 = ~17 players at 0.2, ~6 at 0.5). Deployer ~0.04 MON: top up ~0.45 MON before the fresh pre-demo redeploy.
 - Sources: 1) organizers (ask for 20-30 testnet MON), 2) devnads faucet 10 MON/day/address, 3) faucet.monad.xyz. Do NOT farm the faucet with many new wallets (abuse detection).
 - Vercel: FUNDER_PRIVATE_KEY only in Production (not Preview), marked Sensitive if available.
+- UPDATE 2026-12-05: user got test MON. Funder balance 8.37 MON (checked on chain) = ~41 players at 0.2 drip, ~16 at 0.5. Deployer 0.14 MON (enough for registering games). Re-check before demo; top up only if more players expected.

@@ -9,7 +9,15 @@ async function main() {
   const dep = JSON.parse(fs.readFileSync(`deployments/${hre.network.name}.json`, "utf8"));
   const world = await hre.viem.getContractAt("WorldCore", dep.address);
   const pc = await hre.viem.getPublicClient();
+  // Registry entries are permanent: skip URLs that are already registered (safe to re-run).
+  const n = Number(await world.read.gameCount());
+  const have = new Set<string>();
+  for (let i = 0; i < n; i++) have.add((await world.read.getGame([BigInt(i)])).url);
   for (const [name, page] of [["Mine It", "mine"], ["Forge It", "forge"], ["The Great Forge", "battle"]]) {
+    if (have.has(`${appUrl}/${page}.html`)) {
+      console.log("already registered", name);
+      continue;
+    }
     const hash = await world.write.registerGame([name, `${appUrl}/${page}.html`]);
     await pc.waitForTransactionReceipt({ hash });
     console.log("registered", name);

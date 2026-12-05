@@ -68,6 +68,7 @@ npm run lumberjack -- --local    # isteğe bağlı: 4. uygulama (ABI-only bot)
 |---|---|
 | Şimdi | Arayüz ve ABI donmuş. Yerelde çalışmaya başlayın. |
 | ✅ yapıldı | Monad testnet deploy (v2.1, `gatherBatch` ile). WorldCore `0x291485b3920a935487622d49c8d008b078b504e4`, BountyBoard `0xa70e23d208a37c9df06b5899439240971881e4a4` (iki explorer'da doğrulandı). Testnet'e bağlanmak için `app/.env.local` dosyasını silin; `app/.env.production` değerlerini `.env.local`'e kopyalayın. |
+| ✅ yapıldı | Canlı site: https://one-world-ten.vercel.app/ (main'e her push otomatik deploy edilir). 3 oyun kayıtlı. Telefondan açınca cüzdan ve gas otomatik gelir. |
 | ~2:45 | Demo provası: dashboard + 3 oyun + bot + hileli kopya. |
 
 ## 8. Henüz kesin olmayanlar (AI'lar bunlara bağlı kalmasın)

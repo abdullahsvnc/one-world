@@ -9,6 +9,7 @@ Any game, bot or contract can use it. You need no permission, no API key and no 
 | ABI | [`sdk/abi.ts`](sdk/abi.ts) |
 | Optional TS SDK | [`sdk/world.ts`](sdk/world.ts) (thin viem wrapper, holds no privilege) |
 | Rule values | [`sdk/rules.ts`](sdk/rules.ts) (checked against the contract by a test) |
+| Live demo | https://one-world-ten.vercel.app/ (dashboard: `/dashboard.html`) |
 | Network | Monad testnet, chainId `10143`, RPC `https://testnet-rpc.monad.xyz` |
 | WorldCore | `0x291485b3920a935487622d49c8d008b078b504e4` ([MonadVision](https://testnet.monadvision.com/address/0x291485b3920a935487622d49c8d008b078b504e4), [Monadscan](https://testnet.monadscan.com/address/0x291485b3920a935487622d49c8d008b078b504e4), source verified) |
 | BountyBoard | `0xa70e23d208a37c9df06b5899439240971881e4a4` (example, verified) |
