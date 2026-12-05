@@ -12,10 +12,17 @@
   body.td header .tag, body.td .back { color:#d9c28a; }
   body.td .back { border-color:#8a5a2e; }
   body.td #hud .addr { color:#d9c28a; }
-  .stage { max-width:1100px; margin:14px auto 28px; padding:0 14px; display:grid; gap:12px; }
-  .wrap { position:relative; border:4px solid var(--ink); border-radius:16px; overflow:hidden; background:#5f8f34;
-          box-shadow:0 0 0 3px #8a5a2e, 0 14px 40px rgba(0,0,0,.5); }
+  /* The whole game fits one screen: the 16:9 scene takes the biggest size that fits, the strip sits under it. */
+  html { height:100%; }
+  body.td { height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden; }
+  body.td header { flex:none; padding:8px 14px; gap:6px 14px; }
+  .stage { flex:1; min-height:0; width:100%; max-width:1400px; margin:0 auto; padding:10px 12px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .wrap { position:relative; width:min(100%, calc((100vh - 150px) * 16 / 9)); width:min(100%, calc((100dvh - 150px) * 16 / 9)); flex:none;
+          border:4px solid var(--ink); border-radius:16px; overflow:hidden; background:#5f8f34;
+          box-shadow:0 0 0 3px #8a5a2e, 0 10px 30px rgba(0,0,0,.5); box-sizing:border-box; }
+  .scene { position:relative; }
   canvas#c { display:block; width:100%; aspect-ratio:16/9; touch-action:none; }
+  .strip { width:min(100%, 1100px); box-sizing:border-box; }
 
   /* ── cartoon text and buttons ── */
   .stroke { -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; font-weight:900; letter-spacing:.02em; }
@@ -88,12 +95,28 @@
   .strip .hint { flex:1 1 260px; font-size:14px; color:#f6e3b4; font-weight:700; }
   .strip .sp { display:flex; gap:8px; }
   .strip button { padding:7px 14px; }
-  @media (max-width:700px) {
-    .overlay { position:static; background:none; backdrop-filter:none; padding:10px 0 0; }
+  @media (orientation:portrait), (max-width:520px) {
+    /* phones: the scene on top, the lobby / result card in the space below (it scrolls inside), the strip at the bottom */
+    .stage { padding:6px 8px; align-items:stretch; }
+    .wrap { width:100%; flex:1; min-height:0; display:flex; flex-direction:column; overflow:visible; border-radius:14px; background:none; border:none; box-shadow:none; }
+    .scene { flex:none; border:4px solid var(--ink); border-radius:14px; overflow:hidden; box-shadow:0 0 0 3px #8a5a2e; background:#5f8f34; }
+    .overlay { position:static; flex:1; min-height:0; overflow:auto; background:none; backdrop-filter:none; padding:10px 0 0; }
     .overlay.on { display:block; }
-    .card { width:100%; }
-    .stage { padding:0 8px; }
+    .card { width:100%; box-sizing:border-box; padding:12px 14px; }
+    .card h2 { font-size:21px; }
+    .strip { padding:6px 10px; } .strip .hint { flex-basis:120px; font-size:12px; }
+    body.td header .tag, body.td #hud .addr { display:none; }
+    body.td #hud { gap:4px 10px; font-size:12px; }
+    .wrap { justify-content:center; }
     .bossbar { width:60%; bottom:8px; } .hg { right:8px; bottom:8px; }
+  }
+  @media (max-height:520px) and (orientation:landscape) {
+    body.td header { padding:4px 10px; } body.td header h1 { font-size:16px; } body.td header .tag, body.td #hud { display:none; }
+    .stage { padding:4px 8px; gap:4px; }
+    .wrap { width:min(100%, calc((100vh - 104px) * 16 / 9)); width:min(100%, calc((100dvh - 104px) * 16 / 9)); }
+    .strip { padding:3px 10px; } .strip .hint { font-size:11px; line-height:1.2; flex-basis:200px; } .strip button { padding:4px 10px; }
+    .overlay { padding:6px; } .card { padding:8px 12px; } .card h2 { font-size:18px; -webkit-text-stroke-width:5px; }
+    .steps, .card .note { display:none; } .btnrow { margin-top:6px; }
   }
 </style></head>
 <body class="td">
@@ -104,6 +127,7 @@
 </header>
 <div class="stage">
   <div class="wrap" id="wrap">
+    <div class="scene">
     <canvas id="c" aria-label="Forge Defense game"></canvas>
 
     <div class="hud">
@@ -122,6 +146,7 @@
       <div class="hg"><button id="hourglass" aria-label="Start wave" disabled>⏳</button><span class="lbl" id="hgLabel"></span></div>
       <div class="banner" id="banner"><b class="stroke" id="bannerText"></b><span id="bannerSub"></span></div>
       <div class="flash" id="flash"></div>
+    </div>
     </div>
 
     <!-- Welcome: shown every time you walk in -->
